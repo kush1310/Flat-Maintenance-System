@@ -172,8 +172,8 @@ function buildReceiptEmailHtml({ flatNumber, date, months, year, amount, mode, r
     <div style="font-family: Inter, Arial, sans-serif; padding: 24px; background: #f1f5f9; color: #0f172a;">
       <div style="max-width: 580px; margin: 0 auto; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden;">
         <div style="background: linear-gradient(135deg, #0891b2, #0d9488); padding: 20px 24px; color: #ffffff;">
-          <h2 style="margin: 0; font-size: 20px;">Maintenance Payment Receipt — Flat ${safeFlat}</h2>
-          <p style="margin: 4px 0 0; font-size: 13px; opacity: 0.9;">Shreeji Complex Co-operative Housing Society</p>
+          <h2 style="margin: 0; font-size: 20px;">Maintenance Payment Receipt - Flat ${safeFlat}</h2>
+          <p style="margin: 4px 0 0; font-size: 13px; opacity: 0.9;">Shreeji Complex Members Flat Association</p>
         </div>
         <div style="padding: 24px;">
           <p style="margin: 0 0 16px; font-size: 14px; color: #334155;">Dear Resident, your maintenance payment has been verified and recorded.</p>

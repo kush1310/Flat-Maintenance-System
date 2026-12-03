@@ -136,7 +136,7 @@ function renderBaronScriptMastheadImage(): string | null {
     ctx.fillStyle = '#000000';
     ctx.font = 'italic 600 54px "Cormorant Garamond", "Brush Script MT", Georgia, serif';
     ctx.textBaseline = 'middle';
-    ctx.fillText('Solvance  —  Shreeji Complex', 0, 48);
+    ctx.fillText('Solvance  |  Shreeji Complex', 0, 48);
     return canvas.toDataURL('image/png');
   } catch {
     return null;
@@ -157,7 +157,7 @@ function addHeader(doc: jsPDF, title: string, subtitle: string): number {
     doc.setTextColor(0, 0, 0);
     doc.setFont('times', 'bolditalic');
     doc.setFontSize(20);
-    doc.text('Solvance — Shreeji Complex', 16, 19);
+    doc.text('Solvance | Shreeji Complex', 16, 19);
   }
 
   doc.setTextColor(0, 0, 0);
@@ -201,7 +201,7 @@ function addFooter(doc: jsPDF): void {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(60, 60, 60);
-    doc.text('Shreeji Complex Co-operative Housing Society | Helpline: +91 9426557314', 16, h - 5.5);
+    doc.text('Shreeji Complex Members Flat Association', 16, h - 5.5);
     doc.text(`Page ${i} of ${pageCount}`, 194, h - 10, { align: 'right' });
   }
 }
@@ -290,7 +290,7 @@ export function filterTransactionsByYearlyMode(
     const items = transactions.filter((t) => String(t.date).slice(0, 4) === cleanYear);
     return {
       items,
-      periodLabel: `Calendar Year ${cleanYear} (Jan–Dec)`,
+      periodLabel: `Calendar Year ${cleanYear} (Jan to Dec)`,
       fileToken: `CY_${cleanYear}`,
     };
   }
@@ -311,7 +311,7 @@ export function filterTransactionsByYearlyMode(
 
   return {
     items,
-    periodLabel: `Indian FY ${startYear}-${endYear} (Apr–Mar)`,
+    periodLabel: `Indian FY ${startYear}-${endYear} (Apr to Mar)`,
     fileToken: `FY_${startYear}_${endYear}`,
   };
 }
@@ -530,7 +530,7 @@ export function buildMonthlyFifthToFifthPdf(
 
 /**
  * Generates a monochrome Profit & Loss summary aligned to either Indian Financial Year
- * (April–March) or English Calendar Year (January–December).
+ * (April to March) or English Calendar Year (January to December).
  */
 export function buildProfitLossPdf(
   transactions: BudgetTransaction[],
@@ -602,8 +602,8 @@ export function buildAnnualStatementPdf(
   const startY = addHeader(
     doc,
     mode === 'indian_fy'
-      ? 'Annual Financial Statement (Indian FY: Apr–Mar)'
-      : 'Annual Financial Statement (Calendar Year: Jan–Dec)',
+      ? 'Annual Financial Statement (Indian FY: Apr to Mar)'
+      : 'Annual Financial Statement (Calendar Year: Jan to Dec)',
     periodLabel
   );
 
@@ -630,7 +630,7 @@ export function buildAnnualStatementPdf(
 
   addFooter(doc);
   return {
-    title: `Annual Financial Statement — ${periodLabel}`,
+    title: `Annual Financial Statement - ${periodLabel}`,
     reportType: mode === 'indian_fy' ? 'annual_statement' : 'english_year_statement',
     periodLabel,
     fileName: `annual_statement_${fileToken}.pdf`,

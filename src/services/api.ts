@@ -443,14 +443,14 @@ export async function submitManualPayment(payload: {
     };
     st.notifications.unshift({
       id: Date.now(),
-      title: `Maintenance Paid — Flat ${payload.flatNumber}`,
+      title: `Maintenance Paid - Flat ${payload.flatNumber}`,
       message: `Rs. ${payload.amount} recorded for ${payload.months.join(', ')} (${payload.year}).`,
       event_type: 'payment_confirmed',
       is_read: false,
       created_at: new Date().toISOString(),
     });
     await fireAndroidNotification(
-      `Payment Recorded — Flat ${payload.flatNumber}`,
+      `Payment Recorded - Flat ${payload.flatNumber}`,
       `Rs. ${payload.amount} confirmed for ${payload.months.join(', ')} (${payload.year}).`
     );
     return;
@@ -461,7 +461,7 @@ export async function submitManualPayment(payload: {
     body: JSON.stringify(payload),
   });
   await fireAndroidNotification(
-    `Payment Recorded — Flat ${payload.flatNumber}`,
+    `Payment Recorded - Flat ${payload.flatNumber}`,
     `Rs. ${payload.amount} confirmed via ${payload.mode}.`
   );
 }
@@ -568,7 +568,7 @@ export async function completeUpiAttempt(payload: {
       const targetAttempt = st.upiAttempts.find((a) => a.txn_ref === payload.txnRef);
       st.notifications.unshift({
         id: Date.now(),
-        title: `UPI Review Required — Flat ${targetAttempt?.flat_number || ''}`,
+        title: `UPI Review Required - Flat ${targetAttempt?.flat_number || ''}`,
         message: `UTR ${payload.utrNumber || payload.txnRef} submitted for committee verification.`,
         event_type: 'upi_pending',
         is_read: false,
@@ -644,14 +644,14 @@ export async function verifyUpiAttemptDecision(
     } else {
       st.notifications.unshift({
         id: Date.now(),
-        title: `UPI Verification Rejected — Flat ${target.flat_number}`,
+        title: `UPI Verification Rejected - Flat ${target.flat_number}`,
         message: reason || 'Payment could not be matched against bank statement.',
         event_type: 'upi_rejected',
         is_read: false,
         created_at: new Date().toISOString(),
       });
       await fireAndroidNotification(
-        `UPI Rejected — Flat ${target.flat_number}`,
+        `UPI Rejected - Flat ${target.flat_number}`,
         reason || 'Payment proof was rejected by society committee.'
       );
     }
@@ -695,9 +695,13 @@ export async function addBudgetEntry(
   });
 }
 
-export async function fetchSharedReports(): Promise<SharedReportSummary[]> {
+export async function fetchSharedReports(currentUser?: AuthUser): Promise<SharedReportSummary[]> {
   if (getActiveAppMode() === 'sandbox') {
-    return [...getSandboxState().reports];
+    const all = getSandboxState().reports;
+    if (currentUser?.role === 'resident') {
+      return all.filter((r) => (r.summary_json?.audience || 'all') === 'all');
+    }
+    return [...all];
   }
   const res = await apiFetch<{ reports: SharedReportSummary[] }>('/reports');
   return res.reports;
@@ -719,31 +723,40 @@ export async function shareReportToSociety(payload: {
   fileName: string;
   pdfBase64: string;
   summaryJson?: Record<string, unknown>;
+  audience?: 'all' | 'committee';
   actor: AuthUser;
 }): Promise<void> {
+  const audience = payload.audience || 'all';
+  const mergedSummary = { ...(payload.summaryJson || {}), audience };
+
   if (getActiveAppMode() === 'sandbox') {
     const st = getSandboxState();
+    st.reports = st.reports.filter(
+      (r) => !(r.file_name === payload.fileName && r.report_type === payload.reportType)
+    );
     st.reports.unshift({
       id: Date.now(),
       title: payload.title,
       report_type: payload.reportType,
       period_label: payload.periodLabel,
       file_name: payload.fileName,
-      summary_json: payload.summaryJson || {},
+      summary_json: mergedSummary,
       shared_by: payload.actor.username,
       shared_by_role: payload.actor.role,
       created_at: new Date().toISOString(),
       pdf_base64: payload.pdfBase64,
     });
-    st.notifications.unshift({
-      id: Date.now(),
-      title: 'New Society Report Shared',
-      message: `${payload.title} is now available in Reports.`,
-      event_type: 'report_shared',
-      is_read: false,
-      created_at: new Date().toISOString(),
-    });
-    await fireAndroidNotification('New Society Report Shared', `${payload.title} (${payload.periodLabel})`);
+    if (audience === 'all') {
+      st.notifications.unshift({
+        id: Date.now(),
+        title: 'New Society Report Shared',
+        message: `${payload.title} is now available in Reports.`,
+        event_type: 'report_shared',
+        is_read: false,
+        created_at: new Date().toISOString(),
+      });
+      await fireAndroidNotification('New Society Report Shared', `${payload.title} (${payload.periodLabel})`);
+    }
     return;
   }
   await apiFetch('/reports/share', {
@@ -754,10 +767,12 @@ export async function shareReportToSociety(payload: {
       periodLabel: payload.periodLabel,
       fileName: payload.fileName,
       pdfBase64: payload.pdfBase64,
-      summaryJson: payload.summaryJson || {},
+      summaryJson: mergedSummary,
     }),
   });
-  await fireAndroidNotification('Report Shared', `${payload.title} published to Society Reports.`);
+  if (audience === 'all') {
+    await fireAndroidNotification('Report Shared', `${payload.title} published to Society Reports.`);
+  }
 }
 
 export async function fetchComplaints(currentUser: AuthUser): Promise<ComplaintItem[]> {
@@ -796,14 +811,14 @@ export async function createComplaint(payload: {
     });
     st.notifications.unshift({
       id: Date.now() + 1,
-      title: `[Open] Complaint — Flat ${payload.flatNumber} (${payload.priority})`,
+      title: `[Open] Complaint - Flat ${payload.flatNumber} (${payload.priority})`,
       message: `${payload.category}: ${payload.title}`,
       event_type: 'complaint_created',
       is_read: false,
       created_at: new Date().toISOString(),
     });
     await fireAndroidNotification(
-      `New Complaint — Flat ${payload.flatNumber}`,
+      `New Complaint - Flat ${payload.flatNumber}`,
       `[${payload.priority}] ${payload.title}`
     );
     return;
@@ -819,7 +834,7 @@ export async function createComplaint(payload: {
       photoBase64: payload.photoBase64,
     }),
   });
-  await fireAndroidNotification(`Complaint Logged — Flat ${payload.flatNumber}`, payload.title);
+  await fireAndroidNotification(`Complaint Logged - Flat ${payload.flatNumber}`, payload.title);
 }
 
 export async function updateComplaintStatus(
@@ -837,14 +852,14 @@ export async function updateComplaintStatus(
     );
     st.notifications.unshift({
       id: Date.now(),
-      title: `[${status}] Complaint — Flat ${target?.flat_number || ''}`,
+      title: `[${status}] Complaint - Flat ${target?.flat_number || ''}`,
       message: resolutionNote || `Ticket #${id} "${target?.title || ''}" marked as ${status}.`,
       event_type: 'complaint_updated',
       is_read: false,
       created_at: new Date().toISOString(),
     });
     await fireAndroidNotification(
-      `Complaint ${status} — Flat ${target?.flat_number || ''}`,
+      `Complaint ${status} - Flat ${target?.flat_number || ''}`,
       resolutionNote || `Ticket #${id} status changed to ${status}.`
     );
     return;

@@ -27,6 +27,7 @@ import {
 import { AppBrand } from '@/components/common/BrandAndMotion';
 import {
   CustomSelect,
+  MaterialIcon,
   NotificationRequiredModal,
   useBodyScrollLock,
   type SelectOption,
@@ -295,9 +296,10 @@ function LoginView({
                 <button
                   type="button"
                   onClick={refreshCaptcha}
-                  className="px-3 h-[42px] rounded-xl border border-outline bg-surface-variant text-xs font-bold text-on-surface"
+                  className="w-[42px] h-[42px] flex items-center justify-center rounded-xl border border-outline bg-surface-variant text-on-surface flex-shrink-0"
+                  aria-label="Refresh security code"
                 >
-                  New
+                  <MaterialIcon name="refresh" className="w-5 h-5" />
                 </button>
                 <input
                   id="login-captcha"
@@ -465,7 +467,7 @@ function SignUpView({
       return;
     }
     if (!USERNAME_RE.test(username.trim())) {
-      setErr('Username must be 3–28 characters using letters, numbers, underscores, or dots.');
+      setErr('Username must be 3 to 28 characters using letters, numbers, underscores, or dots.');
       return;
     }
     if (!EMAIL_RE.test(email.trim())) {
@@ -473,7 +475,7 @@ function SignUpView({
       return;
     }
     if (!PHONE_RE.test(phone.trim())) {
-      setErr('Enter a valid 10–14 digit mobile number (optional).');
+      setErr('Enter a valid 10 to 14 digit mobile number (optional).');
       return;
     }
     if (!STRONG_PASSWORD_RE.test(password)) {

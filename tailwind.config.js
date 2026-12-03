@@ -45,8 +45,10 @@ module.exports = {
         outline: 'var(--md-sys-color-outline)',
         'outline-variant': 'var(--md-sys-color-outline-variant)',
         success: 'var(--md-sys-color-success)',
+        'success-ink': 'var(--md-sys-color-success-ink)',
         warning: 'var(--md-sys-color-warning)',
         error: 'var(--md-sys-color-error)',
+        'error-ink': 'var(--md-sys-color-error-ink)',
         'error-container': 'var(--md-sys-color-error-container)',
       },
       fontFamily: {

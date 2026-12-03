@@ -1,6 +1,6 @@
 {
   "name": "solvance",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Solvance — Android app and Neon PostgreSQL backend for Shreeji Complex Finance",
   "main": "server.js",
   "scripts": {

@@ -191,7 +191,7 @@ async function initDB() {
         `INSERT INTO notices (title, body, category, pinned, posted_by)
          VALUES ($1, $2, 'General', TRUE, 'secretary')`,
         [
-          "Welcome to Solvance — Shreeji Complex",
+          "Welcome to Solvance | Shreeji Complex",
           "Pay monthly maintenance directly via your UPI app, view 5th-to-5th monthly expense reports, and track society complaints.",
         ]
       );

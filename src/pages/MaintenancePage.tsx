@@ -161,7 +161,6 @@ function CommitteeMaintenanceView({
     try {
       await updateFlatDetails(flatNumber, { status });
       await onReload();
-      showToast(`Flat ${flatNumber} marked ${status}`, 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Status update failed', 'error');
     }
@@ -246,41 +245,45 @@ function CommitteeMaintenanceView({
 
   const handleExportPending = async (shareToSociety: boolean) => {
     const pdf = buildPendingMaintenancePdf(flats, selectedYear, monthlyRate);
+    await shareReportToSociety({
+      title: pdf.title,
+      reportType: pdf.reportType,
+      periodLabel: pdf.periodLabel,
+      fileName: pdf.fileName,
+      pdfBase64: pdf.base64,
+      summaryJson: pdf.summaryJson,
+      audience: shareToSociety ? 'all' : 'committee',
+      actor: user,
+    });
     if (shareToSociety) {
-      await shareReportToSociety({
-        title: pdf.title,
-        reportType: pdf.reportType,
-        periodLabel: pdf.periodLabel,
-        fileName: pdf.fileName,
-        pdfBase64: pdf.base64,
-        summaryJson: pdf.summaryJson,
-        actor: user,
-      });
       await onReload();
-      showToast('Pending Maintenance Report shared to Reports tab', 'success');
+      showToast('Pending Maintenance Report shared to Society Reports tab', 'success');
     } else {
       const res = await saveOrSharePdfNative(pdf.base64, pdf.fileName, false);
-      showToast(`Downloaded to ${res.location}`, 'success');
+      await onReload();
+      showToast(`Downloaded & synced to Committee Reports (${res.location})`, 'success');
     }
   };
 
   const handleExportFlat = async (flat: FlatRecord, shareToSociety: boolean) => {
     const pdf = buildFlatHistoryPdf(flat);
+    await shareReportToSociety({
+      title: pdf.title,
+      reportType: pdf.reportType,
+      periodLabel: pdf.periodLabel,
+      fileName: pdf.fileName,
+      pdfBase64: pdf.base64,
+      summaryJson: pdf.summaryJson,
+      audience: shareToSociety ? 'all' : 'committee',
+      actor: user,
+    });
     if (shareToSociety) {
-      await shareReportToSociety({
-        title: pdf.title,
-        reportType: pdf.reportType,
-        periodLabel: pdf.periodLabel,
-        fileName: pdf.fileName,
-        pdfBase64: pdf.base64,
-        summaryJson: pdf.summaryJson,
-        actor: user,
-      });
       await onReload();
       showToast(`Flat ${flat.name} report shared`, 'success');
     } else {
       const res = await saveOrSharePdfNative(pdf.base64, pdf.fileName, false);
-      showToast(`Saved to ${res.location}`, 'success');
+      await onReload();
+      showToast(`Saved & synced to Committee Reports (${res.location})`, 'success');
     }
   };
 
@@ -354,7 +357,7 @@ function CommitteeMaintenanceView({
               >
                 ← Back to Floors
               </button>
-              <h2 className="text-base font-bold text-on-surface">{selectedFloor} — Select Flat</h2>
+              <h2 className="text-base font-bold text-on-surface">{selectedFloor} - Select Flat</h2>
               <div className="grid grid-cols-2 gap-2.5">
                 {FLOOR_MAP[selectedFloor].map((flatNum) => {
                   const f = flats[flatNum];
@@ -592,7 +595,7 @@ function CommitteeMaintenanceView({
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-bold text-on-surface">
-                    Flat {att.flat_number} — Rs. {att.amount}
+                    Flat {att.flat_number} - Rs. {att.amount}
                   </p>
                   <p className="text-[11px] text-on-surface-variant">
                     {att.months.join(', ')} ({att.year}) • {att.upi_app_name || 'UPI'}
@@ -687,7 +690,7 @@ function CommitteeMaintenanceView({
                     {p.date} • {p.mode} • {p.remarks}
                   </p>
                 </div>
-                <span className="font-bold text-success flex-shrink-0">
+                <span className="font-bold text-success-ink flex-shrink-0">
                   Rs. {p.amount.toLocaleString('en-IN')}
                 </span>
               </div>
@@ -853,7 +856,7 @@ function ResidentPaymentView({
         </h3>
         <div className="grid grid-cols-3 gap-2 text-center">
           <div className="rounded-xl p-2.5 bg-surface-variant border border-outline-variant">
-            <p className="text-base font-bold text-success">{verifiedCount}</p>
+            <p className="text-base font-bold text-success-ink">{verifiedCount}</p>
             <p className="text-[10px] font-bold text-on-surface-variant">Verified</p>
           </div>
           <div className="rounded-xl p-2.5 bg-surface-variant border border-outline-variant">
@@ -861,7 +864,7 @@ function ResidentPaymentView({
             <p className="text-[10px] font-bold text-on-surface-variant">Pending</p>
           </div>
           <div className="rounded-xl p-2.5 bg-surface-variant border border-outline-variant">
-            <p className="text-base font-bold text-error">{failedCount}</p>
+            <p className="text-base font-bold text-error-ink">{failedCount}</p>
             <p className="text-[10px] font-bold text-on-surface-variant">Failed</p>
           </div>
         </div>

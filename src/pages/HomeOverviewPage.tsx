@@ -1,5 +1,5 @@
 /**
- * Home Overview Dashboard (Apple Minimalist — Zero Gradients, Zero Decorative Icons)
+ * Home Overview Dashboard (Apple Minimalist - Zero Gradients, Zero Decorative Icons)
  * Compact card density across mobile screens.
  */
 

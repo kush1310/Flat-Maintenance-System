@@ -1,5 +1,5 @@
 /**
- * Navigation Chrome — Minimalist Apple TopAppBar & Smooth Active-Only Bottom Navigation
+ * Navigation Chrome - Minimalist Apple TopAppBar & Smooth Active-Only Bottom Navigation
  * Uses strict monochrome Material icons (#000000 in Light / #FFFFFF in OLED Dark) with
  * zero animated icons, highlighting only the active navigation destination.
  */

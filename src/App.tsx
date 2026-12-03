@@ -42,7 +42,7 @@ import {
   recordLegalConsent,
 } from '@/services/api';
 import { PRIVACY_POLICY, TERMS_OF_SERVICE } from '@/data/legalContent';
-import { setScreenSecureFlag } from '@/services/nativeBridge';
+import { closeAppFromMemoryNative, setScreenSecureFlag } from '@/services/nativeBridge';
 import {
   BackdropBlurBiometricLock,
   LegalConsentOnboardingModal,
@@ -95,6 +95,7 @@ export default function App() {
   const toastTimersRef = useRef<Map<string, { timer: ReturnType<typeof setTimeout>; createdAt: number }>>(
     new Map()
   );
+  const lastActivityRef = useRef<number>(Date.now());
 
   useBodyScrollLock(notifOpen);
 
@@ -181,7 +182,7 @@ export default function App() {
       fetchUpiConfig().catch(() => DEFAULT_UPI_CONFIG),
       fetchUpiAttempts(currentUser).catch(() => []),
       fetchComplaints(currentUser).catch(() => []),
-      fetchSharedReports().catch(() => []),
+      fetchSharedReports(currentUser).catch(() => []),
       fetchNotices().catch(() => []),
       fetchNotifications().catch(() => []),
     ]);
@@ -218,10 +219,47 @@ export default function App() {
     }
   }, [user, biometricUnlocked, loadWorkspaceData]);
 
+  // Automatically sync workspace data & committee reports when navigating tabs or every 20s
+  useEffect(() => {
+    if (!user || !biometricUnlocked) return;
+    if (activeTab === 'reports') {
+      void loadWorkspaceData(user);
+    }
+    const interval = setInterval(() => {
+      void loadWorkspaceData(user);
+    }, 20000);
+    return () => clearInterval(interval);
+  }, [user, biometricUnlocked, activeTab, loadWorkspaceData]);
+
+  // Strict 5-minute user inactivity timeout -> automatically evict & close app from RAM
+  useEffect(() => {
+    const INACTIVITY_LIMIT_MS = 5 * 60 * 1000;
+    const markActive = () => {
+      lastActivityRef.current = Date.now();
+    };
+    const events = ['pointerdown', 'touchstart', 'keydown', 'scroll'] as const;
+    events.forEach((ev) => window.addEventListener(ev, markActive, { passive: true }));
+
+    const timer = setInterval(() => {
+      if (Date.now() - lastActivityRef.current >= INACTIVITY_LIMIT_MS) {
+        void closeAppFromMemoryNative();
+      }
+    }, 15000);
+
+    return () => {
+      events.forEach((ev) => window.removeEventListener(ev, markActive));
+      clearInterval(timer);
+    };
+  }, []);
+
   // Re-lock privileged committee accounts when app resumes from background
   useEffect(() => {
     const subPromise = CapacitorApp.addListener('appStateChange', ({ isActive }) => {
-      if (!isActive && user?.biometricMandatory) {
+      if (isActive) {
+        if (Date.now() - lastActivityRef.current >= 5 * 60 * 1000) {
+          void closeAppFromMemoryNative();
+        }
+      } else if (user?.biometricMandatory) {
         sessionStorage.removeItem('shreeji_biometric_verified');
         setBiometricUnlocked(false);
       }
@@ -395,16 +433,10 @@ export default function App() {
         />
       )}
 
-      {/* Notifications Drawer (Scroll Locked) */}
+      {/* Notifications Drawer (Full Device Screen, Scroll Locked) */}
       {notifOpen && (
-        <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/70"
-          onClick={() => setNotifOpen(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="bg-surface border-l border-outline-variant w-full max-w-sm h-full p-5 pt-safe pb-safe flex flex-col shadow-2xl"
-          >
+        <div className="fixed inset-0 z-50 bg-surface w-full h-full">
+          <div className="bg-surface w-full max-w-none h-full p-5 pt-safe pb-safe flex flex-col">
             <div className="flex items-center justify-between pb-3 border-b border-outline-variant">
               <div>
                 <h2 className="text-base font-bold text-on-surface">Notifications</h2>
@@ -462,7 +494,7 @@ export default function App() {
                           Mark Read
                         </button>
                       ) : (
-                        <span className="text-[10px] font-semibold text-success flex-shrink-0">
+                        <span className="text-[10px] font-semibold text-success-ink flex-shrink-0">
                           Read
                         </span>
                       )}
@@ -482,12 +514,12 @@ export default function App() {
         onCancel={() => setSignOutConfirmOpen(false)}
       />
 
-      {/* Deduplicated Single-Instance Toast Stack */}
+      {/* Deduplicated Single-Instance Toast Stack (Uniform 4-Side Border) */}
       <div className="fixed top-16 right-3 left-3 sm:left-auto sm:w-80 z-50 space-y-2 pointer-events-none">
         {toasts.map((t) => (
           <div
             key={t.id}
-            className="bg-surface border border-outline-variant rounded-xl px-4 py-3 text-xs font-bold text-on-surface shadow-xl pointer-events-auto border-l-4 border-l-on-surface"
+            className="bg-surface border-2 border-on-surface/85 dark:border-white/75 rounded-xl px-4 py-3 text-xs font-bold text-on-surface shadow-xl pointer-events-auto"
           >
             {t.message}
           </div>

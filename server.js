@@ -1,13 +1,13 @@
 // server.js
 /**
- * Solvance (Shreeji Complex Finance) — Hardened Express + Neon PostgreSQL Server
+ * Solvance (Shreeji Complex Finance) - Hardened Express + Neon PostgreSQL Server
  *
  * Security & Functional Upgrades (v1.0.1):
  *   - Forgot Password requires flatNumber + linked email verification (flat_emails / users)
  *   - Committee roles (secretary, treasurer, committee_member) can edit flat occupancy, owner name, phone, emails (never passwords)
  *   - Event notifications dispatched for payments, complaints, resolutions, rate updates, and shared reports
  *   - Dynamic read / mark-all-read notification endpoints
- *   - 5th-to-5th monthly cycle & dual yearly (Indian FY Apr–Mar / English Jan–Dec) report metadata support
+ *   - 5th-to-5th monthly cycle & dual yearly (Indian FY Apr to Mar / English Jan to Dec) report metadata support
  */
 
 require("dotenv").config();
@@ -268,7 +268,7 @@ async function handleLoginSendOtp(req, res) {
       `Hello ${user.full_name}, enter this 6-digit OTP to access Solvance (${user.role.replace("_", " ").toUpperCase()}):`,
       otp
     );
-    await sendTransactionalEmail(user.email, "Solvance — Sign-In Verification OTP", html);
+    await sendTransactionalEmail(user.email, "Solvance - Sign-In Verification OTP", html);
 
     return res.json({
       success: true,
@@ -367,7 +367,7 @@ const registerSendSchema = z.object({
 app.post("/api/auth/register-send-otp", otpLimiter, async (req, res) => {
   const parsed = registerSendSchema.safeParse(req.body);
   if (!parsed.success) {
-    return res.status(400).json({ success: false, message: "Provide valid flat (101–604), email, phone, and credentials." });
+    return res.status(400).json({ success: false, message: "Provide valid flat (10 to 04), email, phone, and credentials." });
   }
   const { username, email, password, flatNumber } = parsed.data;
   if (!isStrongPassword(password)) {
@@ -394,7 +394,7 @@ app.post("/api/auth/register-send-otp", otpLimiter, async (req, res) => {
       `Enter this OTP to activate your Solvance resident account for Flat ${flatNumber}:`,
       otp
     );
-    await sendTransactionalEmail(email.toLowerCase(), "Solvance — Registration OTP", html);
+    await sendTransactionalEmail(email.toLowerCase(), "Solvance - Registration OTP", html);
     return res.json({ success: true, message: "Verification OTP sent to your email." });
   } catch (err) {
     return res.status(500).json({ success: false, message: "Unable to send registration OTP." });
@@ -454,7 +454,7 @@ app.post("/api/forgot-send-otp", otpLimiter, async (req, res) => {
   const email = sanitizePlainText(req.body?.email || "", 150).toLowerCase();
 
   if (!/^[1-6]0[1-4]$/.test(flatNumber)) {
-    return res.status(400).json({ success: false, message: "Please select a valid flat number (101–604)." });
+    return res.status(400).json({ success: false, message: "Please select a valid flat number (10 to 04)." });
   }
   if (!isValidEmail(email)) {
     return res.status(400).json({ success: false, message: "Please enter a valid email address." });
@@ -483,7 +483,7 @@ app.post("/api/forgot-send-otp", otpLimiter, async (req, res) => {
       `Use this 6-digit code to reset your password for Flat ${flatNumber}:`,
       otp
     );
-    await sendTransactionalEmail(email, "Solvance — Password Recovery OTP", html);
+    await sendTransactionalEmail(email, "Solvance - Password Recovery OTP", html);
     return res.json({ success: true, message: "Verification OTP sent to the linked flat email address." });
   } catch (err) {
     return res.status(500).json({ success: false, message: "Failed to dispatch recovery OTP." });
@@ -766,12 +766,12 @@ app.post("/api/payments", authenticateToken, requireRole("secretary", "treasurer
 
     await pushNotificationRow({
       targetFlat: flatNumber,
-      title: `Payment Recorded — Flat ${flatNumber}`,
+      title: `Payment Recorded - Flat ${flatNumber}`,
       message: `Rs. ${amount.toFixed(2)} confirmed for ${months.join(", ")} (${year}) via ${mode}.`,
       eventType: "payment_confirmed",
     });
     await notifyCommitteeRoles(
-      `Payment Received — Flat ${flatNumber}`,
+      `Payment Received - Flat ${flatNumber}`,
       `Rs. ${amount.toFixed(2)} recorded for ${months.join(", ")} (${year}) via ${mode}.`,
       "payment_confirmed"
     );
@@ -795,7 +795,7 @@ app.post("/api/send-receipt", authenticateToken, requireRole("secretary", "treas
     const htmlReceipt = buildReceiptEmailHtml({ flatNumber, date, months, year, amount, mode, remarks, utrNumber });
     for (const email of emails) {
       if (isValidEmail(email)) {
-        await sendTransactionalEmail(email.trim(), `Maintenance Payment Receipt — Flat ${flatNumber}`, htmlReceipt);
+        await sendTransactionalEmail(email.trim(), `Maintenance Payment Receipt - Flat ${flatNumber}`, htmlReceipt);
       }
     }
     return res.json({ success: true, message: "Email receipts dispatched." });
@@ -909,7 +909,7 @@ app.post("/api/upi/complete", authenticateToken, async (req, res) => {
 
     if (parsed.data.status === "PENDING_VERIFICATION") {
       await notifyCommitteeRoles(
-        `UPI Verification Needed — Flat ${row.flat_number}`,
+        `UPI Verification Needed - Flat ${row.flat_number}`,
         `Rs. ${Number(row.amount).toFixed(2)} submitted via ${parsed.data.upiAppName || "UPI"} (Ref: ${parsed.data.txnRef}).`,
         "upi_pending"
       );
@@ -984,7 +984,7 @@ app.post("/api/upi/attempts/:id/verify", authenticateToken, requireRole("secreta
 
     await pushNotificationRow({
       targetFlat: attempt.flat_number,
-      title: decision === "VERIFIED" ? `UPI Payment Approved — Flat ${attempt.flat_number}` : `UPI Verification Failed — Flat ${attempt.flat_number}`,
+      title: decision === "VERIFIED" ? `UPI Payment Approved - Flat ${attempt.flat_number}` : `UPI Verification Failed - Flat ${attempt.flat_number}`,
       message: decision === "VERIFIED"
         ? `Your UPI payment of Rs. ${Number(attempt.amount).toFixed(2)} has been verified and credited.`
         : `Your UPI entry (${attempt.txn_ref}) could not be matched.`,
@@ -1005,7 +1005,7 @@ app.post("/api/upi/attempts/:id/verify", authenticateToken, requireRole("secreta
         utrNumber: attempt.utr_number || attempt.txn_ref,
       });
       for (const row of emailRes.rows) {
-        sendTransactionalEmail(row.email, `Maintenance Payment Receipt — Flat ${attempt.flat_number}`, htmlReceipt).catch(() => {});
+        sendTransactionalEmail(row.email, `Maintenance Payment Receipt - Flat ${attempt.flat_number}`, htmlReceipt).catch(() => {});
       }
     }
 
@@ -1061,11 +1061,19 @@ app.post("/api/budget", authenticateToken, requireRole("secretary", "treasurer",
   return res.status(201).json({ success: true, message: "Budget transaction saved." });
 });
 
-app.get("/api/reports", authenticateToken, async (_req, res) => {
-  const result = await query(
-    `SELECT id, title, report_type, period_label, file_name, summary_json, shared_by, shared_by_role, created_at
-     FROM shared_reports ORDER BY created_at DESC LIMIT 100`
-  );
+app.get("/api/reports", authenticateToken, async (req, res) => {
+  const privileged = isPrivilegedRole(req.user.role);
+  const result = privileged
+    ? await query(
+        `SELECT id, title, report_type, period_label, file_name, summary_json, shared_by, shared_by_role, created_at
+         FROM shared_reports ORDER BY created_at DESC LIMIT 120`
+      )
+    : await query(
+        `SELECT id, title, report_type, period_label, file_name, summary_json, shared_by, shared_by_role, created_at
+         FROM shared_reports
+         WHERE COALESCE(summary_json->>'audience', 'all') = 'all'
+         ORDER BY created_at DESC LIMIT 100`
+      );
   return res.json({ reports: result.rows });
 });
 
@@ -1089,6 +1097,14 @@ app.post("/api/reports/share", authenticateToken, requireRole("secretary", "trea
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ success: false, message: "Invalid report payload." });
 
+  const audience = parsed.data.summaryJson?.audience === "committee" ? "committee" : "all";
+  const cleanFileName = sanitizePlainText(parsed.data.fileName, 180);
+
+  await query("DELETE FROM shared_reports WHERE file_name = $1 AND report_type = $2", [
+    cleanFileName,
+    parsed.data.reportType,
+  ]);
+
   const inserted = await query(
     `INSERT INTO shared_reports (title, report_type, period_label, file_name, pdf_base64, summary_json, shared_by, shared_by_role)
      VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8)
@@ -1097,19 +1113,21 @@ app.post("/api/reports/share", authenticateToken, requireRole("secretary", "trea
       sanitizePlainText(parsed.data.title, 180),
       parsed.data.reportType,
       sanitizePlainText(parsed.data.periodLabel, 60),
-      sanitizePlainText(parsed.data.fileName, 180),
+      cleanFileName,
       parsed.data.pdfBase64,
-      JSON.stringify(parsed.data.summaryJson || {}),
+      JSON.stringify({ ...(parsed.data.summaryJson || {}), audience }),
       req.user.username,
       req.user.role,
     ]
   );
 
-  await pushNotificationRow({
-    title: "New Society Report Shared",
-    message: `${parsed.data.title} (${parsed.data.periodLabel}) is ready in Reports.`,
-    eventType: "report_shared",
-  });
+  if (audience === "all") {
+    await pushNotificationRow({
+      title: "New Society Report Shared",
+      message: `${parsed.data.title} (${parsed.data.periodLabel}) is ready in Reports.`,
+      eventType: "report_shared",
+    });
+  }
 
   return res.status(201).json({ success: true, report: inserted.rows[0] });
 });
@@ -1146,7 +1164,7 @@ app.post("/api/complaints", authenticateToken, async (req, res) => {
   );
 
   await notifyCommitteeRoles(
-    `New ${parsed.data.priority} Complaint — Flat ${parsed.data.flatNumber}`,
+    `New ${parsed.data.priority} Complaint - Flat ${parsed.data.flatNumber}`,
     `[Open] ${parsed.data.category}: ${parsed.data.title}`,
     "complaint_created"
   );
@@ -1171,7 +1189,7 @@ app.patch("/api/complaints/:id/status", authenticateToken, requireRole("secretar
   const row = updated.rows[0];
   await pushNotificationRow({
     targetFlat: row.flat_number,
-    title: `Complaint ${status} — Flat ${row.flat_number}`,
+    title: `Complaint ${status} - Flat ${row.flat_number}`,
     message: `[${status}] ${row.title}${resolutionNote ? `: ${resolutionNote}` : ""}`,
     eventType: "complaint_updated",
   });
@@ -1262,7 +1280,7 @@ app.post("/api/send-settings-otp", authenticateToken, requireRole("secretary", "
   const otp = generateNumericOtp();
   await storeHashedOtp("settings", email, otp);
   const html = buildOtpEmailHtml("Settings Verification", "Enter this OTP to update Solvance society billing or UPI settings:", otp);
-  await sendTransactionalEmail(email, "Solvance — Settings OTP", html);
+  await sendTransactionalEmail(email, "Solvance - Settings OTP", html);
   return res.json({ success: true, message: "OTP sent to your registered email." });
 });
 

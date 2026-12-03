@@ -19,7 +19,7 @@ async function testEmail() {
       "Your Brevo email transport for Shreeji Complex Finance is configured properly.",
       "482910"
     );
-    const res = await sendTransactionalEmail(targetEmail, "Shreeji Complex Finance — Mail Transport Check", html);
+    const res = await sendTransactionalEmail(targetEmail, "Shreeji Complex Finance - Mail Transport Check", html);
     console.log("[Email Diagnostic] Success:", res);
   } catch (err) {
     console.error("[Email Diagnostic] Failed:", err.message);

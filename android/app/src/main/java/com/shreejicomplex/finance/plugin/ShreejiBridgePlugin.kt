@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
@@ -187,6 +188,42 @@ class ShreejiBridgePlugin : Plugin() {
        MANDATORY BIOMETRIC & DEVICE CREDENTIAL LOCK (EHEv1-eBook M4)
        ========================================================================= */
 
+    private var activeBiometricPrompt: BiometricPrompt? = null
+    private var activeBiometricCall: PluginCall? = null
+
+    private fun resolveBiometricCall(
+        success: Boolean,
+        error: String?,
+        errorCode: Int? = null,
+        noSecurityConfigured: Boolean = false
+    ) {
+        val pending = activeBiometricCall ?: return
+        activeBiometricCall = null
+        activeBiometricPrompt = null
+        pending.resolve(JSObject().apply {
+            put("success", success)
+            put("error", error)
+            if (errorCode != null) put("errorCode", errorCode)
+            if (noSecurityConfigured) put("noSecurityConfigured", true)
+        })
+    }
+
+    override fun handleOnStop() {
+        super.handleOnStop()
+        if (activeBiometricCall != null) {
+            activity.runOnUiThread {
+                try {
+                    activeBiometricPrompt?.cancelAuthentication()
+                } catch (_: Exception) {}
+                resolveBiometricCall(
+                    false,
+                    "Fingerprint prompt cancelled. Tap Unlock with Fingerprint to authenticate.",
+                    BiometricPrompt.ERROR_CANCELED
+                )
+            }
+        }
+    }
+
     @PluginMethod
     fun authenticateBiometric(call: PluginCall) {
         val title = call.getString("title", "Verify Identity") ?: "Verify Identity"
@@ -197,6 +234,13 @@ class ShreejiBridgePlugin : Plugin() {
 
         activity.runOnUiThread {
             try {
+                if (activeBiometricCall != null) {
+                    try {
+                        activeBiometricPrompt?.cancelAuthentication()
+                    } catch (_: Exception) {}
+                    resolveBiometricCall(false, "Authentication restarted.", BiometricPrompt.ERROR_CANCELED)
+                }
+
                 val fragmentActivity = activity as? FragmentActivity
                 if (fragmentActivity == null) {
                     call.resolve(JSObject().apply {
@@ -226,39 +270,33 @@ class ShreejiBridgePlugin : Plugin() {
                             put("noSecurityConfigured", true)
                             put(
                                 "error",
-                                "No fingerprint or screen lock configured on this Android device. Please enable fingerprint/PIN in Android Security Settings first."
+                                "No fingerprint or screen lock configured on this Android device. Please enable fingerprint or PIN in Android Security Settings first."
                             )
                         })
                         return@runOnUiThread
                     }
                 }
 
+                activeBiometricCall = call
                 val executor = ContextCompat.getMainExecutor(context)
                 val callback = object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                         super.onAuthenticationSucceeded(result)
-                        call.resolve(JSObject().apply {
-                            put("success", true)
-                            put("error", null)
-                        })
+                        resolveBiometricCall(true, null)
                     }
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                         super.onAuthenticationError(errorCode, errString)
-                        call.resolve(JSObject().apply {
-                            put("success", false)
-                            put("errorCode", errorCode)
-                            put("error", errString.toString())
-                        })
+                        resolveBiometricCall(false, errString.toString(), errorCode)
                     }
 
                     override fun onAuthenticationFailed() {
                         super.onAuthenticationFailed()
-                        // Prompt stays open automatically so user can retry fingerprint
                     }
                 }
 
                 val prompt = BiometricPrompt(fragmentActivity, executor, callback)
+                activeBiometricPrompt = prompt
                 val builder = BiometricPrompt.PromptInfo.Builder()
                     .setTitle(title)
                     .setSubtitle(subtitle)
@@ -272,10 +310,7 @@ class ShreejiBridgePlugin : Plugin() {
 
                 prompt.authenticate(builder.build())
             } catch (e: Exception) {
-                call.resolve(JSObject().apply {
-                    put("success", false)
-                    put("error", e.message ?: "Biometric authentication failed.")
-                })
+                resolveBiometricCall(false, e.message ?: "Biometric authentication failed.")
             }
         }
     }
@@ -667,52 +702,35 @@ class ShreejiBridgePlugin : Plugin() {
         }
         val pendingIntent = PendingIntent.getActivity(context, notifId, intent, pendingFlags)
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_ALERTS)
-            .setSmallIcon(R.mipmap.ic_launcher)
+        val largeBmp = try {
+            BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher)
+        } catch (_: Exception) {
+            null
+        }
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_ALERTS)
+            .setSmallIcon(R.drawable.ic_stat_solvance)
+            .setColor(Color.parseColor("#141414"))
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
-            .build()
+
+        if (largeBmp != null) {
+            builder.setLargeIcon(largeBmp)
+        }
 
         val mgr = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-        mgr?.notify(notifId, notification)
+        mgr?.notify(notifId, builder.build())
         call.resolve(JSObject().apply { put("shown", true) })
     }
 
     @PluginMethod
-    fun openAutostartSettings(call: PluginCall) {
-        val oemIntents = listOf(
-            Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")),
-            Intent().setComponent(ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity")),
-            Intent().setComponent(ComponentName("com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity")),
-            Intent().setComponent(ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity")),
-            Intent().setComponent(ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity")),
-            Intent().setComponent(ComponentName("com.samsung.android.lool", "com.samsung.android.sm.ui.battery.BatteryActivity")),
-            Intent().setComponent(ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity"))
-        )
-
-        for (intent in oemIntents) {
-            try {
-                intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                activity.startActivity(intent)
-                call.resolve(JSObject().apply { put("opened", true) })
-                return
-            } catch (_: Exception) {}
-        }
-
-        try {
-            val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                data = Uri.parse("package:${context.packageName}")
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK
-            }
-            activity.startActivity(fallback)
-            call.resolve(JSObject().apply { put("opened", true) })
-        } catch (_: Exception) {
-            call.resolve(JSObject().apply { put("opened", false) })
-        }
+    fun closeAppFromMemory(call: PluginCall) {
+        (activity as? MainActivity)?.closeFromMemory()
+        call.resolve(JSObject().apply { put("closed", true) })
     }
 
     /* =========================================================================

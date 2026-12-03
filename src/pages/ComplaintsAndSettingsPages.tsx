@@ -38,7 +38,6 @@ import {
 import {
   inspectDeviceSecurity,
   openAppNotificationSettingsNative,
-  openOemAutostartSettings,
 } from '@/services/nativeBridge';
 import { LegalDocumentModal } from '@/components/common/BrandAndMotion';
 import { CustomSelect, type SelectOption } from '@/components/common/AppleUI';
@@ -236,7 +235,7 @@ export function ComplaintsPage({
                 </div>
                 <p className="text-xs text-on-surface-variant">{c.description}</p>
                 {c.resolution_note && (
-                  <p className="text-[11px] font-semibold text-success bg-success-container rounded-xl p-2">
+                  <p className="text-[11px] font-semibold text-success-ink bg-success-container rounded-xl p-2">
                     Update: {c.resolution_note}
                   </p>
                 )}
@@ -439,7 +438,7 @@ export function SettingsPage({
             </p>
           </div>
           <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-surface-variant border border-outline-variant text-on-surface">
-            v1.0.1
+            v1.0.2
           </span>
         </div>
 
@@ -652,26 +651,17 @@ export function SettingsPage({
           <div className="text-[11px] space-y-1 text-on-surface-variant rounded-xl bg-surface-variant p-3 border border-outline-variant">
             <p>Device: <strong className="text-on-surface">{secStatus.manufacturer} {secStatus.model}</strong> (Android {secStatus.androidVersion})</p>
             <p>Screen Lock Enrolled: <strong className="text-on-surface">{secStatus.isDeviceSecure ? 'Yes' : 'Not Set'}</strong></p>
-            <p>Root Integrity: <strong className={secStatus.isRooted ? 'text-error' : 'text-success'}>{secStatus.isRooted ? 'Root Artifacts Detected' : 'Verified Clean'}</strong></p>
+            <p>Root Integrity: <strong className={secStatus.isRooted ? 'text-error-ink' : 'text-success-ink'}>{secStatus.isRooted ? 'Root Artifacts Detected' : 'Verified Clean'}</strong></p>
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => void openAppNotificationSettingsNative()}
-            className="py-2.5 px-3 rounded-xl bg-surface-variant border border-outline-variant text-xs font-bold text-on-surface"
-          >
-            Notification Settings
-          </button>
-          <button
-            type="button"
-            onClick={() => void openOemAutostartSettings()}
-            className="py-2.5 px-3 rounded-xl bg-surface-variant border border-outline-variant text-xs font-bold text-on-surface"
-          >
-            OEM Autostart
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => void openAppNotificationSettingsNative()}
+          className="w-full py-2.5 px-3 rounded-xl bg-surface-variant border border-outline-variant text-xs font-bold text-on-surface"
+        >
+          Open Android Notification Settings
+        </button>
 
         <div className="pt-2 border-t border-outline-variant space-y-2">
           <label className="block text-xs font-bold text-on-surface">

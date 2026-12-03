@@ -255,7 +255,7 @@ function createInitialSandbox(): SandboxState {
       },
       {
         id: 2,
-        title: 'Complaint Updated — Flat 101',
+        title: 'Complaint Updated - Flat 101',
         message: 'Status changed to In Progress: Plumber scheduled to inspect riser valve.',
         event_type: 'complaint_updated',
         is_read: false,

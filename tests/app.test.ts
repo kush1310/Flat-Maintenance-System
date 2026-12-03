@@ -9,9 +9,11 @@ import {
   getFifthToFifthCycles,
 } from '../src/services/pdfGenerator';
 import {
+  fetchSharedReports,
   forgotSendOtp,
   markAllNotificationsRead,
   setActiveAppMode,
+  shareReportToSociety,
   updateFlatDetails,
 } from '../src/services/api';
 import { getSandboxPersona, getSandboxState, resetSandboxState } from '../src/services/sandboxStore';
@@ -84,11 +86,12 @@ describe('Solvance Core Auth, Sandbox, Notifications & B&W PDF Generation', () =
     expect(state.reports.some((r) => r.report_type === 'monthly_cycle')).toBe(true);
   });
 
-  it('generates monochrome 5th-to-5th monthly and dual Indian/English yearly PDFs', () => {
+  it('generates monochrome 5th-to-5th monthly and dual Indian/English yearly PDFs without em dashes', () => {
     const state = getSandboxState();
     const pendingPdf = buildPendingMaintenancePdf(state.flats, 2026, 500);
     expect(pendingPdf.fileName).toBe('pending_maintenance_2026.pdf');
     expect(pendingPdf.base64.length).toBeGreaterThan(200);
+    expect(pendingPdf.title).not.toMatch(/[\u2013\u2014]/);
 
     const cycles = getFifthToFifthCycles(new Date('2026-12-03T10:00:00Z'), 3);
     expect(cycles[0].startIso).toBe('2026-11-05');
@@ -106,13 +109,14 @@ describe('Solvance Core Auth, Sandbox, Notifications & B&W PDF Generation', () =
     const indianAnnual = buildAnnualStatementPdf(state.budget.history, '2026-2027', 'indian_fy');
     expect(indianAnnual.reportType).toBe('annual_statement');
     expect(indianAnnual.fileName).toBe('annual_statement_FY_2026_2027.pdf');
+    expect(indianAnnual.title).not.toMatch(/[\u2013\u2014]/);
 
     const englishAnnual = buildAnnualStatementPdf(state.budget.history, '2026', 'english_calendar');
     expect(englishAnnual.reportType).toBe('english_year_statement');
     expect(englishAnnual.fileName).toBe('annual_statement_CY_2026.pdf');
 
     const filteredFy = filterTransactionsByYearlyMode(state.budget.history, '2026-2027', 'indian_fy');
-    expect(filteredFy.periodLabel).toContain('Apr–Mar');
+    expect(filteredFy.periodLabel).toContain('Apr to Mar');
   });
 
   it('validates Forgot Password flat-to-email linkage strictly', async () => {
@@ -144,5 +148,35 @@ describe('Solvance Core Auth, Sandbox, Notifications & B&W PDF Generation', () =
 
     await markAllNotificationsRead();
     expect(getSandboxState().notifications.every((n) => n.is_read)).toBe(true);
+  });
+
+  it('syncs committee-generated reports across all three officer roles while hiding drafts from residents', async () => {
+    setActiveAppMode('sandbox');
+    resetSandboxState();
+
+    const secretary = getSandboxPersona('secretary');
+    const treasurer = getSandboxPersona('treasurer');
+    const committee = getSandboxPersona('committee_member');
+    const resident = getSandboxPersona('resident');
+
+    const pdf = buildPendingMaintenancePdf(getSandboxState().flats, 2026, 500);
+    await shareReportToSociety({
+      title: pdf.title,
+      reportType: pdf.reportType,
+      periodLabel: pdf.periodLabel,
+      fileName: pdf.fileName,
+      pdfBase64: pdf.base64,
+      summaryJson: pdf.summaryJson,
+      audience: 'committee',
+      actor: treasurer,
+    });
+
+    const secReports = await fetchSharedReports(secretary);
+    const comReports = await fetchSharedReports(committee);
+    const resReports = await fetchSharedReports(resident);
+
+    expect(secReports.some((r) => r.file_name === pdf.fileName)).toBe(true);
+    expect(comReports.some((r) => r.file_name === pdf.fileName)).toBe(true);
+    expect(resReports.some((r) => r.file_name === pdf.fileName)).toBe(false);
   });
 });

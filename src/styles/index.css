@@ -3,9 +3,9 @@
 @tailwind utilities;
 
 /* =============================================================================
-   Solvance (Shreeji Complex Finance) — Apple Minimalist Light + OLED Pitch-Black Dark
-   Zero gradients, dynamic user typography, smooth light/dark transition, instant scroll.
-   Responsive across Samsung, Redmi, Xiaomi, Realme, Vivo, OnePlus, Oppo & Pixel.
+   Solvance (Shreeji Complex Members Flat Association)
+   Apple Minimalist Light + Pitch-Black OLED Dark Mode
+   Zero gradients, zero em dashes, explicit @tailwindcss/forms dark-input overrides.
    ============================================================================= */
 
 @layer base {
@@ -41,6 +41,7 @@
     --md-sys-color-outline-variant: #e4e4e7;
 
     --md-sys-color-success: #0f766e;
+    --md-sys-color-success-ink: #0f766e;
     --md-sys-color-success-container: #ecfdf5;
     --md-sys-color-on-success-container: #065f46;
 
@@ -49,6 +50,7 @@
     --md-sys-color-on-warning-container: #92400e;
 
     --md-sys-color-error: #b91c1c;
+    --md-sys-color-error-ink: #b91c1c;
     --md-sys-color-error-container: #fef2f2;
     --md-sys-color-on-error-container: #7f1d1d;
 
@@ -67,11 +69,11 @@
     --md-sys-color-primary-container: #1f1f1f;
     --md-sys-color-on-primary-container: #ffffff;
 
-    --md-sys-color-secondary: #10b981;
+    --md-sys-color-secondary: #065f46;
     --md-sys-color-secondary-container: #052e16;
-    --md-sys-color-on-secondary-container: #a7f3d0;
+    --md-sys-color-on-secondary-container: #86efac;
 
-    /* Pure Pitch-Black Instagram-Style OLED Dark Mode — Zero Bluish Slate */
+    /* Pure Pitch-Black OLED Dark Mode */
     --md-sys-color-background: #000000;
     --md-sys-color-surface: #0a0a0a;
     --md-sys-color-surface-container-low: #0a0a0a;
@@ -84,17 +86,20 @@
     --md-sys-color-outline: #333333;
     --md-sys-color-outline-variant: #262626;
 
-    --md-sys-color-success: #34d399;
+    /* Darker emerald green & crimson red palettes tuned specifically for OLED dark surfaces */
+    --md-sys-color-success: #065f46;
+    --md-sys-color-success-ink: #16a34a;
     --md-sys-color-success-container: #052e16;
-    --md-sys-color-on-success-container: #a7f3d0;
+    --md-sys-color-on-success-container: #86efac;
 
-    --md-sys-color-warning: #fbbf24;
+    --md-sys-color-warning: #d97706;
     --md-sys-color-warning-container: #291800;
     --md-sys-color-on-warning-container: #fde68a;
 
-    --md-sys-color-error: #f87171;
+    --md-sys-color-error: #7f1d1d;
+    --md-sys-color-error-ink: #dc2626;
     --md-sys-color-error-container: #2a0a0a;
-    --md-sys-color-on-error-container: #fecaca;
+    --md-sys-color-on-error-container: #fca5a5;
 
     --tactile-shadow: 0 1px 0 rgba(255, 255, 255, 0.04);
   }
@@ -123,20 +128,62 @@
     color: var(--app-heading-color);
   }
 
-  input,
+  /* Match @tailwindcss/forms higher attribute specificity across every input type */
+  input:where(:not([type])),
+  [type='text'],
+  [type='email'],
+  [type='url'],
+  [type='password'],
+  [type='number'],
+  [type='date'],
+  [type='datetime-local'],
+  [type='month'],
+  [type='search'],
+  [type='tel'],
+  [type='time'],
+  [type='week'],
   textarea,
   select {
-    background-color: var(--md-sys-color-surface);
-    color: var(--md-sys-color-on-surface);
-    border: 1px solid var(--md-sys-color-outline);
+    background-color: var(--md-sys-color-surface) !important;
+    color: var(--md-sys-color-on-surface) !important;
+    border-color: var(--md-sys-color-outline) !important;
+    border-width: 1px;
     padding: 0.68rem 0.85rem;
     transition: border-color 150ms ease, background-color 200ms ease, color 200ms ease;
+  }
+
+  .dark input:where(:not([type])),
+  .dark [type='text'],
+  .dark [type='email'],
+  .dark [type='url'],
+  .dark [type='password'],
+  .dark [type='number'],
+  .dark [type='date'],
+  .dark [type='datetime-local'],
+  .dark [type='month'],
+  .dark [type='search'],
+  .dark [type='tel'],
+  .dark [type='time'],
+  .dark [type='week'],
+  .dark textarea,
+  .dark select {
+    background-color: #121212 !important;
+    color: #ffffff !important;
+    border-color: #333333 !important;
+    color-scheme: dark;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--md-sys-color-on-surface-variant);
+    opacity: 0.8;
   }
 
   input:focus,
   textarea:focus {
     outline: none;
-    border-color: var(--md-sys-color-on-surface);
+    border-color: var(--md-sys-color-on-surface) !important;
+    box-shadow: none !important;
   }
 }
 
@@ -180,11 +227,6 @@
     opacity: 0.92;
   }
 
-  .cyan-hero-gradient {
-    background-color: #141414;
-    color: #ffffff;
-  }
-
   .baron-editorial-title {
     font-family: 'Cormorant Garamond', Georgia, serif;
     font-style: italic;
@@ -197,7 +239,6 @@
   }
 }
 
-/* Smooth fast scrolling override inside scrollable drawers/sheets without leaking */
 .modal-scroll-region {
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;

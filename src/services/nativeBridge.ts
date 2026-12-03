@@ -43,7 +43,7 @@ interface ShreejiBridgePluginInterface {
   requestNotificationPermission(): Promise<{ granted: boolean }>;
   openAppNotificationSettings(): Promise<{ opened: boolean }>;
   showLocalNotification(args: { id?: number; title: string; body: string }): Promise<{ shown: boolean }>;
-  openAutostartSettings(): Promise<{ opened: boolean }>;
+  closeAppFromMemory(): Promise<{ closed: boolean }>;
   setScreenSecure(args: { enabled: boolean }): Promise<{ enabled: boolean }>;
   checkDeviceSecurity(): Promise<DeviceSecurityStatus>;
 }
@@ -207,11 +207,11 @@ export async function fireAndroidNotification(title: string, body: string): Prom
   }
 }
 
-export async function openOemAutostartSettings(): Promise<boolean> {
+export async function closeAppFromMemoryNative(): Promise<void> {
   const bridge = getBridge();
-  if (!bridge) return false;
-  const res = await bridge.openAutostartSettings();
-  return res.opened;
+  if (bridge) {
+    await bridge.closeAppFromMemory().catch(() => {});
+  }
 }
 
 export async function setScreenSecureFlag(enabled: boolean): Promise<void> {

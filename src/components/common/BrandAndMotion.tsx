@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { App as CapacitorApp } from '@capacitor/app';
 import type { AuthUser, InstalledUpiApp } from '@/types';
 import { PRIVACY_POLICY, TERMS_OF_SERVICE, type LegalDocument } from '@/data/legalContent';
 import {
@@ -13,7 +14,6 @@ import {
   getInstalledUpiApps,
   launchUpiPaymentIntent,
   openAppNotificationSettingsNative,
-  openOemAutostartSettings,
   renderPdfPreviewPages,
   requestNotificationPermissionNative,
   saveOrSharePdfNative,
@@ -64,27 +64,51 @@ export function BackdropBlurBiometricLock({
   useBodyScrollLock(true);
 
   const triggerLockPrompt = async () => {
+    if (busy) return;
     setBusy(true);
     setErrorMsg(null);
-    const result = await authenticateWithBiometric(
-      'Committee Security Gate',
-      `Mandatory fingerprint / device lock required for ${user.role.replace('_', ' ').toUpperCase()}`
-    );
-    setBusy(false);
 
-    if (result.success) {
-      sessionStorage.setItem('shreeji_biometric_verified', user.username);
-      onUnlocked();
-      return;
+    let timedOut = false;
+    const safetyTimer = setTimeout(() => {
+      timedOut = true;
+      setBusy(false);
+    }, 20000);
+
+    try {
+      const result = await authenticateWithBiometric(
+        'Committee Security Gate',
+        `Mandatory fingerprint / device lock required for ${user.role.replace('_', ' ').toUpperCase()}`
+      );
+      clearTimeout(safetyTimer);
+      if (timedOut) return;
+      setBusy(false);
+
+      if (result.success) {
+        sessionStorage.setItem('shreeji_biometric_verified', user.username);
+        onUnlocked();
+        return;
+      }
+      setErrorMsg(
+        result.error || 'Fingerprint verification is compulsory for committee roles and cannot be skipped.'
+      );
+    } catch {
+      clearTimeout(safetyTimer);
+      setBusy(false);
+      setErrorMsg('Fingerprint prompt interrupted. Tap Unlock with Fingerprint to try again.');
     }
-    setErrorMsg(
-      result.error || 'Fingerprint verification is compulsory for committee roles and cannot be skipped.'
-    );
   };
 
+  // Show the Lock Card first without auto-popping OS dialog on mount;
+  // Reset any stale busy state when returning from background or app switcher.
   useEffect(() => {
-    void triggerLockPrompt();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const subPromise = CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) {
+        setBusy(false);
+      }
+    });
+    return () => {
+      void subPromise.then((h) => h.remove()).catch(() => {});
+    };
   }, []);
 
   return (
@@ -184,7 +208,7 @@ export function LegalDocumentModal({
               <div>
                 <h3 className="text-lg font-bold text-on-surface">{doc.title}</h3>
                 <p className="text-2xs text-on-surface-variant">
-                  Version {doc.version} — Updated {doc.lastUpdated}
+                  Version {doc.version} - Updated {doc.lastUpdated}
                 </p>
               </div>
               <button
@@ -314,19 +338,6 @@ export function LegalConsentOnboardingModal({
                 Notifications active on this device
               </p>
             )}
-          </div>
-
-          <div className="rounded-2xl p-4 bg-surface-variant border border-outline-variant space-y-2">
-            <p className="text-xs font-semibold text-on-surface">
-              Background Battery Reliability (Redmi, Vivo, Oppo, Realme, OnePlus, Samsung)
-            </p>
-            <button
-              type="button"
-              onClick={() => void openOemAutostartSettings()}
-              className="text-xs font-bold text-on-surface underline underline-offset-4"
-            >
-              Open Device Autostart / Battery Helper
-            </button>
           </div>
 
           <div className="rounded-2xl p-4 bg-surface-variant border border-outline-variant space-y-2.5">

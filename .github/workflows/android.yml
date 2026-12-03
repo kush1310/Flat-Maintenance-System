@@ -52,12 +52,13 @@ jobs:
           if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
             echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/app/shreeji-release.keystore
           else
+            echo "::warning::KEYSTORE_BASE64 secret not set. Add base64 of android/app/shreeji-release.keystore to GitHub Secrets to keep signing consistent across updates."
             keytool -genkeypair -v -keystore android/app/shreeji-release.keystore \
               -alias "${{ secrets.KEY_ALIAS || 'shreeji' }}" \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -storepass "${{ secrets.KEYSTORE_PASSWORD || 'ShreejiVault2026' }}" \
               -keypass "${{ secrets.KEY_PASSWORD || 'ShreejiVault2026' }}" \
-              -dname "CN=Solvance, O=Shreeji Complex CHS, L=Ahmedabad, ST=Gujarat, C=IN"
+              -dname "CN=Shreeji Complex Finance, OU=Engineering, O=Shreeji Complex CHS, L=Ahmedabad, ST=Gujarat, C=IN"
           fi
 
       - name: Build Signed Release APK

@@ -24,7 +24,7 @@ export const PRIVACY_POLICY: LegalDocument = {
     {
       heading: '1. Information Collected & Purpose',
       content:
-        'When you sign in or register, we store your full name, flat number (101–604), verified email address, optional phone number, role (Resident, Committee Member, Treasurer, or Secretary), maintenance payment records, UTR transaction references, complaint tickets, and legal consent timestamps.',
+        'When you sign in or register, we store your full name, flat number (10 to 04), verified email address, optional phone number, role (Resident, Committee Member, Treasurer, or Secretary), maintenance payment records, UTR transaction references, complaint tickets, and legal consent timestamps.',
     },
     {
       heading: '2. Zero Banking Credential Storage (UPI Intent Model)',
@@ -64,7 +64,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
     {
       heading: '1. Authorised Society Membership & Ownership Accuracy',
       content:
-        'User accounts are strictly mapped to Shreeji Complex residential units (Flats 101–604). Flat owners and tenants are responsible for ensuring their registered email address and phone number match society records so OTP password resets, payment receipts, and notices reach the rightful flat holder.',
+        'User accounts are strictly mapped to Shreeji Complex residential units (Flats 10 to 04). Flat owners and tenants are responsible for ensuring their registered email address and phone number match society records so OTP password resets, payment receipts, and notices reach the rightful flat holder.',
     },
     {
       heading: '2. Mandatory Committee Biometric Lock & Equal Officer Rights',
@@ -107,7 +107,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
 export const LAYMAN_FAQ_ITEMS: ReadonlyArray<{ readonly q: string; readonly a: string }> = [
   {
     q: 'How do I pay my monthly ₹500 maintenance?',
-    a: 'Open the Pay / Maintenance tab, pick the unpaid month(s), review the total amount, and tap "Pay Now". Choose GPay, PhonePe, HDFC PayZapp, ICICI iMobile, Navi, or any UPI app on your phone—the society UPI ID and exact amount will fill automatically. After paying, enter the 12-digit UTR number if asked so the Treasurer can verify and send your receipt.',
+    a: 'Open the Pay / Maintenance tab, pick the unpaid month(s), review the total amount, and tap "Pay Now". Choose GPay, PhonePe, HDFC PayZapp, ICICI iMobile, Navi, or any UPI app on your phone, the society UPI ID and exact amount will fill automatically. After paying, enter the 12-digit UTR number if asked so the Treasurer can verify and send your receipt.',
   },
   {
     q: 'Why does the app ask for my fingerprint after login?',

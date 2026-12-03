@@ -136,7 +136,8 @@ export type MaterialIconName =
   | 'lock'
   | 'logout'
   | 'warning'
-  | 'smartphone';
+  | 'smartphone'
+  | 'refresh';
 
 const MATERIAL_ICON_PATHS: Record<MaterialIconName, string> = {
   home: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8h5z',
@@ -158,6 +159,7 @@ const MATERIAL_ICON_PATHS: Record<MaterialIconName, string> = {
   logout: 'M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z',
   warning: 'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z',
   smartphone: 'M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z',
+  refresh: 'M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z',
 };
 
 /**

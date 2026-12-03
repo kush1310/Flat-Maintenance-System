@@ -1,7 +1,7 @@
 /**
  * Budget Portal (Committee) & Shared Society Reports Tab (All Members)
  * Features CustomSelect pickers, automated/manual 5th-to-5th Monthly Cycle PDFs,
- * and dual Yearly selection (Indian Financial Year Apr–Mar vs English Calendar Year Jan–Dec).
+ * and dual Yearly selection (Indian Financial Year Apr to Mar vs English Calendar Year Jan to Dec).
  */
 
 import { useMemo, useState } from 'react';
@@ -66,12 +66,12 @@ export function BudgetPage({
 
   const calendarYearOptions: SelectOption[] = years.map((y) => ({
     value: String(y),
-    label: `Calendar ${y} (Jan–Dec)`,
+    label: `Calendar ${y} (Jan to Dec)`,
   }));
 
   const indianFyOptions: SelectOption[] = years.map((y) => ({
     value: `${y}-${y + 1}`,
-    label: `Indian FY ${y}-${y + 1} (Apr–Mar)`,
+    label: `Indian FY ${y}-${y + 1} (Apr to Mar)`,
   }));
 
   const txnYearOptions: SelectOption[] = [
@@ -117,21 +117,23 @@ export function BudgetPage({
   };
 
   const handleReportAction = async (payload: GeneratedPdfPayload, shareToSociety: boolean) => {
+    await shareReportToSociety({
+      title: payload.title,
+      reportType: payload.reportType,
+      periodLabel: payload.periodLabel,
+      fileName: payload.fileName,
+      pdfBase64: payload.base64,
+      summaryJson: payload.summaryJson,
+      audience: shareToSociety ? 'all' : 'committee',
+      actor: user,
+    });
     if (shareToSociety) {
-      await shareReportToSociety({
-        title: payload.title,
-        reportType: payload.reportType,
-        periodLabel: payload.periodLabel,
-        fileName: payload.fileName,
-        pdfBase64: payload.base64,
-        summaryJson: payload.summaryJson,
-        actor: user,
-      });
       await onReload();
       showToast('Monochrome PDF shared to Society Reports tab.', 'success');
     } else {
       const res = await saveOrSharePdfNative(payload.base64, payload.fileName, false);
-      showToast(`Downloaded to ${res.location}`, 'success');
+      await onReload();
+      showToast(`Downloaded & synced to Committee Reports (${res.location})`, 'success');
     }
   };
 
@@ -176,7 +178,7 @@ export function BudgetPage({
       {/* Add & Deduct Cards */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div className="tactile-card rounded-2xl p-4 space-y-2.5">
-          <h3 className="text-sm font-bold text-success">Add Society Fund</h3>
+          <h3 className="text-sm font-bold text-success-ink">Add Society Fund</h3>
           <input
             type="number"
             min={1}
@@ -209,7 +211,7 @@ export function BudgetPage({
         </div>
 
         <div className="tactile-card rounded-2xl p-4 space-y-2.5">
-          <h3 className="text-sm font-bold text-error">Deduct Expense</h3>
+          <h3 className="text-sm font-bold text-error-ink">Deduct Expense</h3>
           <input
             type="number"
             min={1}
@@ -309,7 +311,7 @@ export function BudgetPage({
                   : 'bg-surface border-outline-variant text-on-surface-variant'
               }`}
             >
-              Indian Year (Apr–Mar)
+              Indian Year (Apr to Mar)
             </button>
             <button
               type="button"
@@ -320,7 +322,7 @@ export function BudgetPage({
                   : 'bg-surface border-outline-variant text-on-surface-variant'
               }`}
             >
-              English Year (Jan–Dec)
+              English Year (Jan to Dec)
             </button>
           </div>
 
@@ -435,7 +437,7 @@ export function BudgetPage({
             </div>
             <span
               className={`font-bold flex-shrink-0 ${
-                txn.type === 'Addition' ? 'text-success' : 'text-error'
+                txn.type === 'Addition' ? 'text-success-ink' : 'text-error-ink'
               }`}
             >
               {txn.type === 'Addition' ? '+' : '-'}Rs. {txn.amount.toLocaleString('en-IN')}

@@ -1,5 +1,5 @@
 -- backend/db.sql
--- Solvance (Shreeji Complex Finance) — PostgreSQL / Neon Serverless Schema
+-- Solvance (Shreeji Complex Finance) - PostgreSQL / Neon Serverless Schema
 
 CREATE TABLE IF NOT EXISTS flats (
     flat_number VARCHAR(10) PRIMARY KEY,
