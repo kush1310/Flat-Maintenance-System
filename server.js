@@ -47,6 +47,7 @@ const {
 const app = express();
 const port = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === "production";
+const requireCommitteeAccess = requireRole("admin", "secretary", "treasurer", "committee_member");
 
 app.set("trust proxy", 1);
 
@@ -192,7 +193,7 @@ async function pushNotificationRow({
 }
 
 async function notifyCommitteeRoles(title, message, eventType) {
-  for (const role of ["secretary", "treasurer", "committee_member"]) {
+  for (const role of ["admin", "secretary", "treasurer", "committee_member"]) {
     await pushNotificationRow({ targetRole: role, title, message, eventType });
   }
 }
@@ -200,12 +201,12 @@ async function notifyCommitteeRoles(title, message, eventType) {
 app.get("/api/health", async (_req, res) => {
   try {
     await query("SELECT 1");
-    return res.json({ status: "ok", database: "connected", version: "1.0.1" });
+    return res.json({ status: "ok", database: "connected", version: "1.0.4" });
   } catch (err) {
     return res.status(503).json({
       status: "degraded",
       database: pool ? "error" : "unconfigured",
-      version: "1.0.1",
+      version: "1.0.4",
     });
   }
 });
@@ -367,7 +368,7 @@ const registerSendSchema = z.object({
 app.post("/api/auth/register-send-otp", otpLimiter, async (req, res) => {
   const parsed = registerSendSchema.safeParse(req.body);
   if (!parsed.success) {
-    return res.status(400).json({ success: false, message: "Provide valid flat (10 to 04), email, phone, and credentials." });
+    return res.status(400).json({ success: false, message: "Provide valid flat (101 to 604), email, phone, and credentials." });
   }
   const { username, email, password, flatNumber } = parsed.data;
   if (!isStrongPassword(password)) {
@@ -454,7 +455,7 @@ app.post("/api/forgot-send-otp", otpLimiter, async (req, res) => {
   const email = sanitizePlainText(req.body?.email || "", 150).toLowerCase();
 
   if (!/^[1-6]0[1-4]$/.test(flatNumber)) {
-    return res.status(400).json({ success: false, message: "Please select a valid flat number (10 to 04)." });
+    return res.status(400).json({ success: false, message: "Please select a valid flat number (101 to 604)." });
   }
   if (!isValidEmail(email)) {
     return res.status(400).json({ success: false, message: "Please enter a valid email address." });
@@ -645,7 +646,7 @@ app.get("/api/flats", authenticateToken, async (req, res) => {
   }
 });
 
-app.put("/api/flats/:flatNumber", authenticateToken, requireRole("secretary", "treasurer", "committee_member"), async (req, res) => {
+app.put("/api/flats/:flatNumber", authenticateToken, requireCommitteeAccess, async (req, res) => {
   const flatNumber = sanitizePlainText(req.params.flatNumber, 10);
   const status = req.body?.status ? sanitizePlainText(req.body.status, 20) : undefined;
   const ownerName = req.body?.ownerName !== undefined ? sanitizePlainText(req.body.ownerName, 120) : undefined;
@@ -715,7 +716,7 @@ const addPaymentSchema = z.object({
   remarks: z.string().trim().max(300).optional(),
 });
 
-app.post("/api/payments", authenticateToken, requireRole("secretary", "treasurer", "committee_member"), async (req, res) => {
+app.post("/api/payments", authenticateToken, requireCommitteeAccess, async (req, res) => {
   const parsed = addPaymentSchema.safeParse({
     ...req.body,
     year: Number(req.body?.year),
@@ -785,7 +786,7 @@ app.post("/api/payments", authenticateToken, requireRole("secretary", "treasurer
   }
 });
 
-app.post("/api/send-receipt", authenticateToken, requireRole("secretary", "treasurer", "committee_member"), async (req, res) => {
+app.post("/api/send-receipt", authenticateToken, requireCommitteeAccess, async (req, res) => {
   const { flatNumber, emails, date, months, year, amount, mode, remarks, utrNumber } = req.body || {};
   if (!flatNumber || !Array.isArray(emails) || emails.length === 0 || !date || !Array.isArray(months) || !year || !amount || !mode) {
     return res.status(400).json({ success: false, message: "Receipt fields required." });
@@ -933,7 +934,7 @@ app.get("/api/upi/attempts", authenticateToken, async (req, res) => {
   }
 });
 
-app.post("/api/upi/attempts/:id/verify", authenticateToken, requireRole("secretary", "treasurer", "committee_member"), async (req, res) => {
+app.post("/api/upi/attempts/:id/verify", authenticateToken, requireCommitteeAccess, async (req, res) => {
   const id = Number(req.params.id);
   const decision = req.body?.decision === "approve" ? "VERIFIED" : req.body?.decision === "reject" ? "FAILED" : null;
   if (!Number.isInteger(id) || !decision) return res.status(400).json({ success: false, message: "Invalid attempt or decision." });
@@ -1044,7 +1045,7 @@ app.get("/api/budget", authenticateToken, async (_req, res) => {
   }
 });
 
-app.post("/api/budget", authenticateToken, requireRole("secretary", "treasurer", "committee_member"), async (req, res) => {
+app.post("/api/budget", authenticateToken, requireCommitteeAccess, async (req, res) => {
   const schema = z.object({
     type: z.enum(["Addition", "Deduction"]),
     amount: z.number().positive().max(100000000),
@@ -1064,7 +1065,7 @@ app.post("/api/budget", authenticateToken, requireRole("secretary", "treasurer",
 app.get("/api/reports", authenticateToken, async (req, res) => {
   const privileged = isPrivilegedRole(req.user.role);
   const orderSql = `ORDER BY CASE
-    WHEN report_type != 'flat_history' AND shared_by_role IN ('treasurer', 'secretary', 'committee_member') THEN 0
+    WHEN report_type != 'flat_history' AND shared_by_role IN ('admin', 'treasurer', 'secretary', 'committee_member') THEN 0
     ELSE 1
   END ASC, created_at DESC`;
 
@@ -1096,7 +1097,7 @@ app.get("/api/reports/:id/pdf", authenticateToken, async (req, res) => {
   return res.json(result.rows[0]);
 });
 
-app.post("/api/reports/share", authenticateToken, requireRole("secretary", "treasurer", "committee_member"), async (req, res) => {
+app.post("/api/reports/share", authenticateToken, requireCommitteeAccess, async (req, res) => {
   const schema = z.object({
     title: z.string().trim().min(3).max(180),
     reportType: z.enum(["pending_maintenance", "flat_history", "budget_transactions", "profit_loss", "annual_statement", "monthly_cycle", "english_year_statement", "custom_expense"]),
@@ -1183,7 +1184,7 @@ app.post("/api/complaints", authenticateToken, async (req, res) => {
   return res.status(201).json({ success: true, complaint: inserted.rows[0] });
 });
 
-app.patch("/api/complaints/:id/status", authenticateToken, requireRole("secretary", "treasurer", "committee_member"), async (req, res) => {
+app.patch("/api/complaints/:id/status", authenticateToken, requireCommitteeAccess, async (req, res) => {
   const id = Number(req.params.id);
   const status = sanitizePlainText(req.body?.status || "", 25);
   const resolutionNote = sanitizePlainText(req.body?.resolutionNote || "", 600);
@@ -1213,7 +1214,7 @@ app.get("/api/notices", authenticateToken, async (_req, res) => {
   return res.json({ notices: result.rows });
 });
 
-app.post("/api/notices", authenticateToken, requireRole("secretary", "treasurer", "committee_member"), async (req, res) => {
+app.post("/api/notices", authenticateToken, requireCommitteeAccess, async (req, res) => {
   const schema = z.object({
     title: z.string().trim().min(3).max(180),
     body: z.string().trim().min(5).max(2000),
@@ -1283,7 +1284,7 @@ app.get("/api/settings", authenticateToken, async (_req, res) => {
   });
 });
 
-app.post("/api/send-settings-otp", authenticateToken, requireRole("secretary", "treasurer", "committee_member"), otpLimiter, async (req, res) => {
+app.post("/api/send-settings-otp", authenticateToken, requireCommitteeAccess, otpLimiter, async (req, res) => {
   const userRes = await query("SELECT email FROM users WHERE username = $1", [req.user.username]);
   const email = userRes.rows[0]?.email;
   if (!email) return res.status(404).json({ success: false, message: "User email not found." });
@@ -1295,7 +1296,7 @@ app.post("/api/send-settings-otp", authenticateToken, requireRole("secretary", "
   return res.json({ success: true, message: "OTP sent to your registered email." });
 });
 
-app.put("/api/settings", authenticateToken, requireRole("secretary", "treasurer", "committee_member"), async (req, res) => {
+app.put("/api/settings", authenticateToken, requireCommitteeAccess, async (req, res) => {
   const schema = z.object({
     otp: z.string().trim().regex(/^\d{6}$/),
     maintenanceAmount: z.number().positive().max(100000).optional(),
@@ -1358,7 +1359,7 @@ app.put("/api/settings", authenticateToken, requireRole("secretary", "treasurer"
   return res.json({ success: true, message: "Society settings updated securely." });
 });
 
-app.post("/api/verify-email-otp", authenticateToken, requireRole("secretary", "treasurer", "committee_member"), async (req, res) => {
+app.post("/api/verify-email-otp", authenticateToken, requireCommitteeAccess, async (req, res) => {
   const { otp, flatNumber, email, action } = req.body || {};
   if (!otp || !flatNumber || !isValidEmail(email) || !["add", "remove"].includes(action)) {
     return res.status(400).json({ success: false, message: "Valid flat number, email, action, and OTP required." });

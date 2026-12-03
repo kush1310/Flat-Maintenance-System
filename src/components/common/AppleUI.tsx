@@ -17,13 +17,198 @@ declare global {
   }
 }
 
-const FONT_PREFS_STORAGE_KEY = 'solvance_font_prefs_v1';
+const FONT_PREFS_STORAGE_KEY = 'solvance_font_prefs_v2';
+
+export interface UiThemeDefinition {
+  readonly id: FontCustomization['uiTheme'];
+  readonly name: string;
+  readonly description: string;
+  readonly swatchHex: string;
+  readonly light: {
+    readonly primary: string;
+    readonly onPrimary: string;
+    readonly primaryContainer: string;
+    readonly onPrimaryContainer: string;
+    readonly secondary: string;
+    readonly secondaryContainer: string;
+    readonly onSecondaryContainer: string;
+    readonly tealDepth: string;
+    readonly cyanLight: string;
+    readonly defaultHeading: string;
+  };
+  readonly dark: {
+    readonly primary: string;
+    readonly onPrimary: string;
+    readonly primaryContainer: string;
+    readonly onPrimaryContainer: string;
+    readonly secondary: string;
+    readonly secondaryContainer: string;
+    readonly onSecondaryContainer: string;
+    readonly tealDepth: string;
+    readonly cyanLight: string;
+    readonly defaultHeading: string;
+  };
+}
+
+export const UI_COLOR_THEMES: ReadonlyArray<UiThemeDefinition> = [
+  {
+    id: 'ocean_teal',
+    name: 'Cyan Harbor (Default)',
+    description: 'Signature Shreeji Complex bright teal & cyan palette',
+    swatchHex: '#0891b2',
+    light: {
+      primary: '#0891b2',
+      onPrimary: '#ffffff',
+      primaryContainer: '#cffafe',
+      onPrimaryContainer: '#155e75',
+      secondary: '#0284c7',
+      secondaryContainer: '#e0f2fe',
+      onSecondaryContainer: '#075985',
+      tealDepth: '#0e7490',
+      cyanLight: '#22d3ee',
+      defaultHeading: '#0e7490',
+    },
+    dark: {
+      primary: '#22d3ee',
+      onPrimary: '#042f2e',
+      primaryContainer: '#083344',
+      onPrimaryContainer: '#67e8f9',
+      secondary: '#38bdf8',
+      secondaryContainer: '#0c4a6e',
+      onSecondaryContainer: '#bae6fd',
+      tealDepth: '#06b6d4',
+      cyanLight: '#67e8f9',
+      defaultHeading: '#22d3ee',
+    },
+  },
+  {
+    id: 'cobalt_royal',
+    name: 'Royal Sapphire Blue',
+    description: 'Bright electric sapphire for sharp fintech readability',
+    swatchHex: '#2563eb',
+    light: {
+      primary: '#2563eb',
+      onPrimary: '#ffffff',
+      primaryContainer: '#dbeafe',
+      onPrimaryContainer: '#1e3a8a',
+      secondary: '#1d4ed8',
+      secondaryContainer: '#eff6ff',
+      onSecondaryContainer: '#1e40af',
+      tealDepth: '#1d4ed8',
+      cyanLight: '#60a5fa',
+      defaultHeading: '#1d4ed8',
+    },
+    dark: {
+      primary: '#60a5fa',
+      onPrimary: '#0f172a',
+      primaryContainer: '#172554',
+      onPrimaryContainer: '#bfdbfe',
+      secondary: '#3b82f6',
+      secondaryContainer: '#1e3a8a',
+      onSecondaryContainer: '#dbeafe',
+      tealDepth: '#3b82f6',
+      cyanLight: '#93c5fd',
+      defaultHeading: '#60a5fa',
+    },
+  },
+  {
+    id: 'emerald_mint',
+    name: 'Electric Emerald',
+    description: 'Vivid mint emerald celebrating clean financial health',
+    swatchHex: '#059669',
+    light: {
+      primary: '#059669',
+      onPrimary: '#ffffff',
+      primaryContainer: '#d1fae5',
+      onPrimaryContainer: '#064e3b',
+      secondary: '#0d9488',
+      secondaryContainer: '#ccfbf1',
+      onSecondaryContainer: '#115e59',
+      tealDepth: '#047857',
+      cyanLight: '#34d399',
+      defaultHeading: '#047857',
+    },
+    dark: {
+      primary: '#34d399',
+      onPrimary: '#022c22',
+      primaryContainer: '#022c22',
+      onPrimaryContainer: '#6ee7b7',
+      secondary: '#2dd4bf',
+      secondaryContainer: '#134e4a',
+      onSecondaryContainer: '#99f6e4',
+      tealDepth: '#10b981',
+      cyanLight: '#6ee7b7',
+      defaultHeading: '#34d399',
+    },
+  },
+  {
+    id: 'indigo_violet',
+    name: 'Royal Violet Indigo',
+    description: 'High-contrast vibrant indigo & luminous lavender accent',
+    swatchHex: '#7c3aed',
+    light: {
+      primary: '#7c3aed',
+      onPrimary: '#ffffff',
+      primaryContainer: '#ede9fe',
+      onPrimaryContainer: '#4c1d95',
+      secondary: '#6366f1',
+      secondaryContainer: '#e0e7ff',
+      onSecondaryContainer: '#3730a3',
+      tealDepth: '#6d28d9',
+      cyanLight: '#a78bfa',
+      defaultHeading: '#5b21b6',
+    },
+    dark: {
+      primary: '#a78bfa',
+      onPrimary: '#1e1b4b',
+      primaryContainer: '#2e1065',
+      onPrimaryContainer: '#ddd6fe',
+      secondary: '#818cf8',
+      secondaryContainer: '#312e81',
+      onSecondaryContainer: '#e0e7ff',
+      tealDepth: '#8b5cf6',
+      cyanLight: '#c4b5fd',
+      defaultHeading: '#a78bfa',
+    },
+  },
+  {
+    id: 'amber_sunset',
+    name: 'Warm Sunset Amber',
+    description: 'Vibrant warm gold & tangerine energy accents',
+    swatchHex: '#d97706',
+    light: {
+      primary: '#d97706',
+      onPrimary: '#ffffff',
+      primaryContainer: '#fef3c7',
+      onPrimaryContainer: '#78350f',
+      secondary: '#ea580c',
+      secondaryContainer: '#ffedd5',
+      onSecondaryContainer: '#9a3412',
+      tealDepth: '#b45309',
+      cyanLight: '#fbbf24',
+      defaultHeading: '#b45309',
+    },
+    dark: {
+      primary: '#fbbf24',
+      onPrimary: '#271502',
+      primaryContainer: '#451a03',
+      onPrimaryContainer: '#fde68a',
+      secondary: '#fb923c',
+      secondaryContainer: '#431407',
+      onSecondaryContainer: '#fed7aa',
+      tealDepth: '#f59e0b',
+      cyanLight: '#fcd34d',
+      defaultHeading: '#fbbf24',
+    },
+  },
+];
 
 export const DEFAULT_FONT_CUSTOMIZATION: FontCustomization = {
   family: 'apple',
   scale: 'standard',
   weight: '500',
   color: 'monochrome',
+  uiTheme: 'ocean_teal',
 };
 
 const FONT_FAMILY_MAP: Record<FontCustomization['family'], string> = {
@@ -41,19 +226,31 @@ const FONT_SCALE_MAP: Record<FontCustomization['scale'], string> = {
   xlarge: '1.15',
 };
 
+const HEADING_INK_OPTIONS = new Set<FontCustomization['color']>([
+  'monochrome',
+  'graphite',
+  'emerald',
+  'amber',
+  'ocean',
+]);
+
 /**
- * Persists and reads dynamic font customization settings cleanly from localStorage.
+ * Persists and reads dynamic font & UI color theme settings cleanly from localStorage.
  */
 export function loadFontCustomization(): FontCustomization {
   try {
     const raw = localStorage.getItem(FONT_PREFS_STORAGE_KEY);
     if (!raw) return DEFAULT_FONT_CUSTOMIZATION;
     const parsed = JSON.parse(raw) as Partial<FontCustomization>;
+    const validTheme = UI_COLOR_THEMES.some((t) => t.id === parsed.uiTheme)
+      ? parsed.uiTheme!
+      : 'ocean_teal';
     return {
       family: parsed.family && parsed.family in FONT_FAMILY_MAP ? parsed.family : 'apple',
       scale: parsed.scale && parsed.scale in FONT_SCALE_MAP ? parsed.scale : 'standard',
       weight: parsed.weight || '500',
-      color: parsed.color || 'monochrome',
+      color: parsed.color && HEADING_INK_OPTIONS.has(parsed.color) ? parsed.color : 'monochrome',
+      uiTheme: validTheme,
     };
   } catch {
     return DEFAULT_FONT_CUSTOMIZATION;
@@ -61,7 +258,7 @@ export function loadFontCustomization(): FontCustomization {
 }
 
 /**
- * Applies dynamic font family, scale, weight, and heading ink CSS variables to the root document.
+ * Applies dynamic typography, Heading Ink color, and active UI Color Theme palette CSS variables.
  */
 export function applyFontCustomization(prefs: FontCustomization, darkMode: boolean): void {
   if (typeof document === 'undefined') return;
@@ -75,10 +272,24 @@ export function applyFontCustomization(prefs: FontCustomization, darkMode: boole
   root.style.setProperty('--app-font-scale', FONT_SCALE_MAP[prefs.scale]);
   root.style.setProperty('--app-font-weight', prefs.weight);
 
-  let headingInk = darkMode ? '#ffffff' : '#000000';
-  if (prefs.color === 'graphite') headingInk = darkMode ? '#d4d4d8' : '#27272a';
-  if (prefs.color === 'emerald') headingInk = darkMode ? '#34d399' : '#065f46';
-  if (prefs.color === 'amber') headingInk = darkMode ? '#fbbf24' : '#92400e';
+  const theme = UI_COLOR_THEMES.find((t) => t.id === prefs.uiTheme) || UI_COLOR_THEMES[0];
+  const palette = darkMode ? theme.dark : theme.light;
+  root.setAttribute('data-ui-theme', theme.id);
+  root.style.setProperty('--md-sys-color-primary', palette.primary);
+  root.style.setProperty('--md-sys-color-on-primary', palette.onPrimary);
+  root.style.setProperty('--md-sys-color-primary-container', palette.primaryContainer);
+  root.style.setProperty('--md-sys-color-on-primary-container', palette.onPrimaryContainer);
+  root.style.setProperty('--md-sys-color-secondary', palette.secondary);
+  root.style.setProperty('--md-sys-color-secondary-container', palette.secondaryContainer);
+  root.style.setProperty('--md-sys-color-on-secondary-container', palette.onSecondaryContainer);
+  root.style.setProperty('--brand-teal-depth', palette.tealDepth);
+  root.style.setProperty('--brand-cyan-light', palette.cyanLight);
+
+  let headingInk = darkMode ? '#ffffff' : '#09090b';
+  if (prefs.color === 'graphite') headingInk = darkMode ? '#d4d4d8' : '#3f3f46';
+  if (prefs.color === 'emerald') headingInk = darkMode ? '#34d399' : '#047857';
+  if (prefs.color === 'amber') headingInk = darkMode ? '#fbbf24' : '#b45309';
+  if (prefs.color === 'ocean') headingInk = darkMode ? '#38bdf8' : '#0369a1';
   root.style.setProperty('--app-heading-color', headingInk);
 }
 

@@ -18,7 +18,6 @@ import type {
 } from '@/types';
 import {
   createComplaint,
-  getActiveAppMode,
   getConfiguredServerOrigin,
   getFailoverServerOrigin,
   publishNotice,
@@ -40,7 +39,7 @@ import {
   openAppNotificationSettingsNative,
 } from '@/services/nativeBridge';
 import { LegalDocumentModal } from '@/components/common/BrandAndMotion';
-import { CustomSelect, type SelectOption } from '@/components/common/AppleUI';
+import { CustomSelect, MaterialIcon, UI_COLOR_THEMES, type SelectOption } from '@/components/common/AppleUI';
 
 const CATEGORIES: ComplaintCategory[] = [
   'Water',
@@ -229,7 +228,15 @@ export function ComplaintsPage({
                       Flat {c.flat_number} • {c.category} • {c.priority} Priority
                     </p>
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-surface-variant border border-outline-variant text-on-surface">
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                      c.status === 'Resolved' || c.status === 'Closed'
+                        ? 'bg-success-container text-success-ink border-success/40'
+                        : c.status === 'In Progress'
+                        ? 'bg-warning-container text-[var(--md-sys-color-on-warning-container)] border-warning/40'
+                        : 'bg-error-container text-error-ink border-error/40'
+                    }`}
+                  >
                     {c.status}
                   </span>
                 </div>
@@ -369,18 +376,13 @@ export function SettingsPage({
 
   const handleRequestOtp = async () => {
     await sendSettingsOtp();
-    showToast(
-      getActiveAppMode() === 'sandbox'
-        ? 'Offline Preview: enter 123456 as test OTP.'
-        : 'Verification OTP sent to your email.',
-      'info'
-    );
+    showToast('Verification OTP sent to your email.', 'info');
   };
 
   const handleSaveSocietySettings = async () => {
     try {
       await updateSocietySettings({
-        otp: settingsOtp.trim() || '123456',
+        otp: settingsOtp.trim(),
         maintenanceAmount: Number(rateInput),
         upiVpa: vpaInput.trim(),
         upiPayeeName: payeeInput.trim(),
@@ -401,7 +403,7 @@ export function SettingsPage({
   const handleAddFlatEmail = async () => {
     try {
       await updateFlatEmailWithOtp({
-        otp: emailOtp.trim() || '123456',
+        otp: emailOtp.trim(),
         flatNumber: emailFlat,
         email: newEmail.trim(),
         action: 'add',
@@ -433,12 +435,11 @@ export function SettingsPage({
           <div>
             <h2 className="text-base font-bold text-on-surface">{user.fullName}</h2>
             <p className="text-[11px] text-on-surface-variant">
-              Role: {user.role.replace('_', ' ').toUpperCase()} •{' '}
-              {getActiveAppMode() === 'sandbox' ? 'Offline Preview Mode' : 'Live Server'}
+              Role: {user.role.replace('_', ' ').toUpperCase()} • Live Server
             </p>
           </div>
-          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-surface-variant border border-outline-variant text-on-surface">
-            v1.0.3
+          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-primary-container text-on-primary-container border border-primary/30">
+            v1.0.4
           </span>
         </div>
 
@@ -468,9 +469,52 @@ export function SettingsPage({
       {/* Dynamic Typography & Accessibility Customization */}
       <section className="tactile-card rounded-2xl p-4 space-y-3">
         <div>
-          <h3 className="text-sm font-bold text-on-surface">Typography & Display Preferences</h3>
+          <h3 className="text-sm font-bold text-on-surface">App UI Color Palette (5 Real-Time Themes)</h3>
           <p className="text-[11px] text-on-surface-variant">
-            Customize app font style, scale, weight, and heading contrast across all screens.
+            Select a vivid color theme below. Switching applies across every screen with a smooth 3-second blur transition.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {UI_COLOR_THEMES.map((theme) => {
+            const active = fontPrefs.uiTheme === theme.id;
+            return (
+              <button
+                key={theme.id}
+                type="button"
+                onClick={() => {
+                  if (!active) {
+                    onUpdateFontPrefs({ ...fontPrefs, uiTheme: theme.id });
+                  }
+                }}
+                className={`flex items-center gap-3 p-3 rounded-2xl border text-left transition-all ${
+                  active
+                    ? 'bg-primary-container/60 border-primary shadow-sm'
+                    : 'bg-surface-variant border-outline-variant hover:border-primary/60'
+                }`}
+              >
+                <span
+                  className="w-7 h-7 rounded-full flex-shrink-0 ring-2 ring-white/80 dark:ring-black/60 shadow-sm"
+                  style={{ backgroundColor: theme.swatchHex }}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold text-on-surface truncate">{theme.name}</p>
+                  <p className="text-[10px] text-on-surface-variant truncate">{theme.description}</p>
+                </div>
+                {active && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary text-on-primary flex-shrink-0">
+                    Active
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="pt-2 border-t border-outline-variant">
+          <h3 className="text-sm font-bold text-on-surface">Typography &amp; Heading Ink</h3>
+          <p className="text-[11px] text-on-surface-variant">
+            Customize font style, size scale, body weight, and section heading ink color across all pages.
           </p>
         </div>
 
@@ -520,6 +564,7 @@ export function SettingsPage({
             value={fontPrefs.color}
             options={[
               { value: 'monochrome', label: 'Pure B&W Ink' },
+              { value: 'ocean', label: 'Ocean Cyan Ink' },
               { value: 'graphite', label: 'Soft Graphite' },
               { value: 'emerald', label: 'Forest Green' },
               { value: 'amber', label: 'Warm Amber' },
@@ -742,9 +787,10 @@ export function SettingsPage({
       <button
         type="button"
         onClick={onLogout}
-        className="w-full py-3.5 rounded-2xl bg-error text-white text-sm font-bold"
+        className="w-full py-3.5 rounded-2xl bg-error text-white text-sm font-bold shadow-lg hover:brightness-110 active:scale-[0.99] transition-all flex items-center justify-center gap-2"
       >
-        Sign Out
+        <MaterialIcon name="logout" className="w-4 h-4" />
+        <span>Sign Out</span>
       </button>
 
       <LegalDocumentModal doc={legalDoc} onClose={() => setLegalDoc(null)} />

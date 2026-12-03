@@ -2,7 +2,14 @@
  * Shared domain types for Shreeji Complex Finance (Web + Android).
  */
 
-export type UserRole = 'secretary' | 'treasurer' | 'committee_member' | 'resident';
+export type UserRole = 'admin' | 'secretary' | 'treasurer' | 'committee_member' | 'resident';
+
+export type UiColorTheme =
+  | 'ocean_teal'
+  | 'cobalt_royal'
+  | 'emerald_mint'
+  | 'indigo_violet'
+  | 'amber_sunset';
 
 export type FlatOccupancy = 'Owned' | 'Rented' | 'Empty';
 
@@ -43,7 +50,29 @@ export interface FontCustomization {
   readonly family: 'apple' | 'inter' | 'plus_jakarta' | 'serif' | 'mono';
   readonly scale: 'compact' | 'standard' | 'large' | 'xlarge';
   readonly weight: '400' | '500' | '600' | '700';
-  readonly color: 'monochrome' | 'graphite' | 'emerald' | 'amber';
+  readonly color: 'monochrome' | 'graphite' | 'emerald' | 'amber' | 'ocean';
+  readonly uiTheme: UiColorTheme;
+}
+
+export interface AppUpdateCheckResult {
+  readonly offline: boolean;
+  readonly hasUpdate: boolean;
+  readonly currentVersion: string;
+  readonly latestVersion?: string;
+  readonly tagName?: string;
+  readonly releaseTitle?: string;
+  readonly releaseNotes?: string;
+  readonly downloadUrl?: string;
+  readonly assetName?: string;
+  readonly assetSizeBytes?: number;
+  readonly releasePageUrl?: string;
+  readonly error?: string;
+}
+
+export interface UpdateDownloadProgress {
+  readonly percent: number;
+  readonly downloadedBytes: number;
+  readonly totalBytes: number;
 }
 
 export type NavTab = 'home' | 'maintenance' | 'budget' | 'reports' | 'complaints' | 'settings';

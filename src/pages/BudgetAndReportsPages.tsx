@@ -180,7 +180,7 @@ export function BudgetPage({
       {/* Add & Deduct Cards */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div className="tactile-card rounded-2xl p-4 space-y-2.5">
-          <h3 className="text-sm font-bold text-success-ink">Add Society Fund</h3>
+          <h3 className="keep-accent text-sm font-bold text-success-ink">Add Society Fund</h3>
           <input
             type="number"
             min={1}
@@ -213,7 +213,7 @@ export function BudgetPage({
         </div>
 
         <div className="tactile-card rounded-2xl p-4 space-y-2.5">
-          <h3 className="text-sm font-bold text-error-ink">Deduct Expense</h3>
+          <h3 className="keep-accent text-sm font-bold text-error-ink">Deduct Expense</h3>
           <input
             type="number"
             min={1}
@@ -464,7 +464,7 @@ export function orderReportsForDisplay(
   personalReports: SharedReportSummary[];
   ordered: SharedReportSummary[];
 } {
-  const committeeRoles = new Set(['treasurer', 'secretary', 'committee_member']);
+  const committeeRoles = new Set(['admin', 'treasurer', 'secretary', 'committee_member']);
   const isPersonalReport = (r: SharedReportSummary) =>
     r.report_type === 'flat_history' || r.summary_json?.audience === 'personal';
 

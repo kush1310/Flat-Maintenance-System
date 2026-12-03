@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS users (
     email VARCHAR(150) UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,
     full_name VARCHAR(120) NOT NULL DEFAULT 'Society Member',
-    role VARCHAR(30) NOT NULL DEFAULT 'resident' CHECK (role IN ('secretary', 'treasurer', 'committee_member', 'resident')),
+    role VARCHAR(30) NOT NULL DEFAULT 'resident' CHECK (role IN ('admin', 'secretary', 'treasurer', 'committee_member', 'resident')),
     flat_number VARCHAR(10) REFERENCES flats(flat_number) ON DELETE SET NULL,
     phone VARCHAR(20),
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
@@ -32,6 +32,11 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+ALTER TABLE users
+    ADD CONSTRAINT users_role_check
+    CHECK (role IN ('admin', 'secretary', 'treasurer', 'committee_member', 'resident'));
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS full_name VARCHAR(120) NOT NULL DEFAULT 'Society Member';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR(30) NOT NULL DEFAULT 'resident';

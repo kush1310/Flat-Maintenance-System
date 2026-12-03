@@ -26,6 +26,7 @@ import type {
   UpiAttemptRecord,
   UpiConfig,
 } from '@/types';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   checkActiveSession,
   fetchBudget,
@@ -42,7 +43,17 @@ import {
   recordLegalConsent,
 } from '@/services/api';
 import { PRIVACY_POLICY, TERMS_OF_SERVICE } from '@/data/legalContent';
-import { closeAppFromMemoryNative, isNativeAndroid, setScreenSecureFlag } from '@/services/nativeBridge';
+import {
+  checkGithubAppUpdateNative,
+  closeAppFromMemoryNative,
+  downloadAndInstallUpdateNative,
+  isNativeAndroid,
+  openInstallUnknownAppsSettingsNative,
+  setScreenSecureFlag,
+  subscribeUpdateDownloadProgress,
+} from '@/services/nativeBridge';
+import type { AppUpdateCheckResult, UpdateDownloadProgress } from '@/types';
+import { AppUpdateGateModals } from '@/components/common/AppUpdateModal';
 import {
   BackdropBlurBiometricLock,
   LegalConsentOnboardingModal,
@@ -52,6 +63,7 @@ import {
   loadFontCustomization,
   MaterialIcon,
   SignOutConfirmModal,
+  UI_COLOR_THEMES,
   useBodyScrollLock,
 } from '@/components/common/AppleUI';
 import { BottomNavbar, TopAppBar } from '@/components/navigation/NavigationChrome';
@@ -97,7 +109,24 @@ export default function App() {
   );
   const lastActivityRef = useRef<number>(Date.now());
 
-  useBodyScrollLock(notifOpen);
+  const [updateInfo, setUpdateInfo] = useState<AppUpdateCheckResult | null>(null);
+  const [offlineNoticeOpen, setOfflineNoticeOpen] = useState(false);
+  const [updateDownloading, setUpdateDownloading] = useState(false);
+  const [updateProgress, setUpdateProgress] = useState<UpdateDownloadProgress | null>(null);
+  const [needsInstallPerm, setNeedsInstallPerm] = useState(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+  const checkingUpdateRef = useRef(false);
+  const lastCheckOfflineRef = useRef(false);
+
+  const [themeTransition, setThemeTransition] = useState<{
+    active: boolean;
+    name: string;
+    swatchHex: string;
+  } | null>(null);
+  const themeSwapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const themeEndTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useBodyScrollLock(notifOpen || Boolean(themeTransition?.active));
 
   /**
    * Native 120Hz Chromium compositor touch scrolling runs natively on Android/touch screens;
@@ -180,14 +209,45 @@ export default function App() {
     applyFontCustomization(fontPrefs, darkMode);
   }, [darkMode, fontPrefs]);
 
-  const loadWorkspaceData = useCallback(async (currentUser: AuthUser) => {
+  const handleUpdateFontPrefs = useCallback(
+    (next: FontCustomization) => {
+      if (next.uiTheme !== fontPrefs.uiTheme) {
+        if (themeSwapTimerRef.current) clearTimeout(themeSwapTimerRef.current);
+        if (themeEndTimerRef.current) clearTimeout(themeEndTimerRef.current);
+
+        const targetTheme = UI_COLOR_THEMES.find((t) => t.id === next.uiTheme) || UI_COLOR_THEMES[0];
+        setThemeTransition({ active: true, name: targetTheme.name, swatchHex: targetTheme.swatchHex });
+
+        themeSwapTimerRef.current = setTimeout(() => {
+          setFontPrefs(next);
+        }, 420);
+
+        themeEndTimerRef.current = setTimeout(() => {
+          setThemeTransition(null);
+          showToast(`UI theme changed to ${targetTheme.name}`, 'success');
+        }, 3000);
+        return;
+      }
+      setFontPrefs(next);
+    },
+    [fontPrefs.uiTheme, showToast]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (themeSwapTimerRef.current) clearTimeout(themeSwapTimerRef.current);
+      if (themeEndTimerRef.current) clearTimeout(themeEndTimerRef.current);
+    };
+  }, []);
+
+  const loadWorkspaceData = useCallback(async () => {
     const [fData, bData, uCfg, uAttempts, cData, rData, nNotices, nFeed] = await Promise.all([
-      fetchFlats(currentUser).catch(() => ({})),
+      fetchFlats().catch(() => ({})),
       fetchBudget().catch(() => ({ totalFunds: 0, history: [] })),
       fetchUpiConfig().catch(() => DEFAULT_UPI_CONFIG),
-      fetchUpiAttempts(currentUser).catch(() => []),
-      fetchComplaints(currentUser).catch(() => []),
-      fetchSharedReports(currentUser).catch(() => []),
+      fetchUpiAttempts().catch(() => []),
+      fetchComplaints().catch(() => []),
+      fetchSharedReports().catch(() => []),
       fetchNotices().catch(() => []),
       fetchNotifications().catch(() => []),
     ]);
@@ -202,11 +262,40 @@ export default function App() {
     setNotifications(nFeed);
   }, []);
 
+  const runForegroundUpdateCheck = useCallback(async (showOfflinePopup: boolean) => {
+    if (!isNativeAndroid() || checkingUpdateRef.current) return;
+    checkingUpdateRef.current = true;
+    try {
+      const result = await checkGithubAppUpdateNative();
+      if (result.offline) {
+        lastCheckOfflineRef.current = true;
+        if (showOfflinePopup) {
+          setOfflineNoticeOpen(true);
+        }
+        return;
+      }
+      lastCheckOfflineRef.current = false;
+      setOfflineNoticeOpen(false);
+      setUpdateInfo(result);
+    } catch {
+      /* ignore transient check failure */
+    } finally {
+      checkingUpdateRef.current = false;
+    }
+  }, []);
+
   useEffect(() => {
+    let cleanupProgress: (() => Promise<void>) | null = null;
+    void subscribeUpdateDownloadProgress((prog) => {
+      setUpdateProgress(prog);
+    }).then((unsub) => {
+      cleanupProgress = unsub;
+    });
+
     // Ensure screenshots remain enabled globally on launch (locked only during payment sheets)
     void setScreenSecureFlag(false);
-    checkActiveSession()
-      .then((sessionUser) => {
+    Promise.all([runForegroundUpdateCheck(true), checkActiveSession()])
+      .then(([, sessionUser]) => {
         if (sessionUser) {
           setUser(sessionUser);
           const alreadyBio =
@@ -216,11 +305,15 @@ export default function App() {
         }
       })
       .finally(() => setBooting(false));
-  }, []);
+
+    return () => {
+      if (cleanupProgress) void cleanupProgress();
+    };
+  }, [runForegroundUpdateCheck]);
 
   useEffect(() => {
     if (user && biometricUnlocked) {
-      void loadWorkspaceData(user);
+      void loadWorkspaceData();
     }
   }, [user, biometricUnlocked, loadWorkspaceData]);
 
@@ -228,13 +321,25 @@ export default function App() {
   useEffect(() => {
     if (!user || !biometricUnlocked) return;
     if (activeTab === 'reports') {
-      void loadWorkspaceData(user);
+      void loadWorkspaceData();
     }
     const interval = setInterval(() => {
-      void loadWorkspaceData(user);
+      void loadWorkspaceData();
     }, 20000);
     return () => clearInterval(interval);
   }, [user, biometricUnlocked, activeTab, loadWorkspaceData]);
+
+  // Trigger foreground update check immediately if internet comes online after offline bypass
+  useEffect(() => {
+    if (!isNativeAndroid()) return;
+    const handleOnline = () => {
+      if (lastCheckOfflineRef.current) {
+        void runForegroundUpdateCheck(false);
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [runForegroundUpdateCheck]);
 
   // Strict 5-minute user inactivity timeout -> automatically evict & close app from RAM
   useEffect(() => {
@@ -257,19 +362,24 @@ export default function App() {
     };
   }, []);
 
-  // Re-lock privileged committee accounts when app resumes from background
+  // Re-lock privileged accounts and perform foreground-only update check whenever app resumes
   useEffect(() => {
     const subPromise = CapacitorApp.addListener('appStateChange', ({ isActive }) => {
       if (isActive) {
         if (Date.now() - lastActivityRef.current >= 5 * 60 * 1000) {
           void closeAppFromMemoryNative();
+          return;
         }
+        void runForegroundUpdateCheck(false);
       } else if (user?.biometricMandatory) {
         sessionStorage.removeItem('shreeji_biometric_verified');
         setBiometricUnlocked(false);
       }
     });
     const backPromise = CapacitorApp.addListener('backButton', ({ canGoBack }) => {
+      if (updateInfo?.hasUpdate) {
+        return;
+      }
       if (signOutConfirmOpen) {
         setSignOutConfirmOpen(false);
       } else if (notifOpen) {
@@ -285,7 +395,32 @@ export default function App() {
       void subPromise.then((h) => h.remove()).catch(() => {});
       void backPromise.then((h) => h.remove()).catch(() => {});
     };
-  }, [user, activeTab, notifOpen, signOutConfirmOpen]);
+  }, [user, activeTab, notifOpen, signOutConfirmOpen, updateInfo?.hasUpdate, runForegroundUpdateCheck]);
+
+  const handleStartInAppUpdate = async (useCached = false) => {
+    if (!updateInfo?.downloadUrl) return;
+    setUpdateError(null);
+    setUpdateDownloading(true);
+    if (!useCached) {
+      setUpdateProgress({ percent: 0, downloadedBytes: 0, totalBytes: updateInfo.assetSizeBytes || 0 });
+    }
+    try {
+      const res = await downloadAndInstallUpdateNative(updateInfo.downloadUrl, useCached);
+      if (res.needsInstallPermission) {
+        setNeedsInstallPerm(true);
+      } else {
+        setNeedsInstallPerm(false);
+      }
+    } catch (err) {
+      setUpdateError(
+        err instanceof Error
+          ? `${err.message} Tap Retry or open GitHub Release in your browser.`
+          : 'Could not download update right now. Check your internet and try again.'
+      );
+    } finally {
+      setUpdateDownloading(false);
+    }
+  };
 
   const handleAuthenticated = (loggedUser: AuthUser) => {
     setUser(loggedUser);
@@ -316,16 +451,61 @@ export default function App() {
     showToast('All notifications marked as read.', 'success');
   };
 
+  const updateGateOverlay = (
+    <AppUpdateGateModals
+      updateInfo={updateInfo}
+      needsInstallPerm={needsInstallPerm}
+      downloading={updateDownloading}
+      progress={updateProgress}
+      errorMsg={updateError}
+      offlineNoticeOpen={offlineNoticeOpen}
+      onDismissOfflineNotice={() => setOfflineNoticeOpen(false)}
+      onStartUpdate={() => handleStartInAppUpdate(false)}
+      onOpenInstallSettings={async () => {
+        await openInstallUnknownAppsSettingsNative();
+      }}
+      onRetryInstallCached={() => handleStartInAppUpdate(true)}
+      onRecheckUpdate={async () => {
+        setUpdateError(null);
+        setNeedsInstallPerm(false);
+        await runForegroundUpdateCheck(true);
+      }}
+      onOpenBrowserFallback={() => {
+        const target =
+          updateInfo?.releasePageUrl ||
+          'https://github.com/kush1310/Flat-Maintenance-System/releases/latest';
+        window.open(target, '_blank', 'noopener,noreferrer');
+      }}
+    />
+  );
+
   if (booting) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--md-sys-color-background)]">
-        <div className="w-8 h-8 rounded-full border-2 border-outline border-t-on-surface animate-spin" />
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-[var(--md-sys-color-background)] px-6 text-center">
+        <div className="w-9 h-9 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
+        <p className="text-xs font-semibold text-on-surface-variant">
+          Checking Solvance status and updates...
+        </p>
+        {updateGateOverlay}
+      </div>
+    );
+  }
+
+  if (updateInfo?.hasUpdate) {
+    return (
+      <div className="min-h-screen bg-[var(--md-sys-color-background)]">
+        {updateGateOverlay}
       </div>
     );
   }
 
   if (!user) {
-    return <AuthScreenHost onAuthenticated={handleAuthenticated} />;
+    return (
+      <>
+        <AuthScreenHost onAuthenticated={handleAuthenticated} />
+        {updateGateOverlay}
+      </>
+    );
   }
 
   const isPrivileged = user.role !== 'resident';
@@ -363,7 +543,7 @@ export default function App() {
             upiConfig={upiConfig}
             upiAttempts={upiAttempts}
             monthlyRate={upiConfig.monthlyAmount}
-            onReload={() => loadWorkspaceData(user)}
+            onReload={loadWorkspaceData}
             showToast={showToast}
           />
         )}
@@ -372,7 +552,7 @@ export default function App() {
           <BudgetPage
             user={user}
             budget={budget}
-            onReload={() => loadWorkspaceData(user)}
+            onReload={loadWorkspaceData}
             showToast={showToast}
           />
         )}
@@ -384,7 +564,7 @@ export default function App() {
             budget={budget}
             monthlyRate={upiConfig.monthlyAmount}
             reports={reports}
-            onReload={() => loadWorkspaceData(user)}
+            onReload={loadWorkspaceData}
             showToast={showToast}
           />
         )}
@@ -394,7 +574,7 @@ export default function App() {
             user={user}
             complaints={complaints}
             notices={notices}
-            onReload={() => loadWorkspaceData(user)}
+            onReload={loadWorkspaceData}
             showToast={showToast}
           />
         )}
@@ -407,9 +587,9 @@ export default function App() {
             monthlyRate={upiConfig.monthlyAmount}
             darkMode={darkMode}
             fontPrefs={fontPrefs}
-            onUpdateFontPrefs={setFontPrefs}
+            onUpdateFontPrefs={handleUpdateFontPrefs}
             onToggleDark={() => setDarkMode((d) => !d)}
-            onReload={() => loadWorkspaceData(user)}
+            onReload={loadWorkspaceData}
             onLogout={() => setSignOutConfirmOpen(true)}
             showToast={showToast}
           />
@@ -492,10 +672,10 @@ export default function App() {
                 notifications.map((n) => (
                   <div
                     key={n.id}
-                    className={`w-full rounded-2xl p-3.5 border transition-colors ${
+                      className={`w-full rounded-2xl p-3.5 border transition-colors ${
                       n.is_read
-                        ? 'bg-surface border-outline-variant opacity-75'
-                        : 'bg-surface-variant border-on-surface'
+                        ? 'bg-surface border-outline-variant opacity-80'
+                        : 'bg-primary-container/45 border-primary shadow-sm'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -534,12 +714,62 @@ export default function App() {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className="bg-surface border-2 border-on-surface/85 dark:border-white/75 rounded-xl px-4 py-3 text-xs font-bold text-on-surface shadow-xl pointer-events-auto"
+            className="bg-surface border-2 border-primary rounded-xl px-4 py-3 text-xs font-bold text-on-surface shadow-xl pointer-events-auto"
           >
             {t.message}
           </div>
         ))}
       </div>
+
+      {/* 3-Second Frosted Blur + Smooth Loading Transition Overlay for UI Color Theme Switch */}
+      <AnimatePresence>
+        {themeTransition?.active && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed inset-0 z-[90] flex flex-col items-center justify-center p-6 bg-black/55 backdrop-blur-2xl"
+            style={{ backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)' }}
+            role="status"
+            aria-live="polite"
+          >
+            <motion.div
+              initial={{ scale: 0.94, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.96, opacity: 0 }}
+              transition={{ duration: 0.3 }}
+              className="w-full max-w-xs rounded-3xl bg-surface/95 border border-outline-variant p-6 text-center space-y-4 shadow-2xl"
+            >
+              <div className="mx-auto w-14 h-14 rounded-full flex items-center justify-center relative">
+                <span
+                  className="absolute inset-0 rounded-full animate-ping opacity-30"
+                  style={{ backgroundColor: themeTransition.swatchHex }}
+                />
+                <span
+                  className="w-10 h-10 rounded-full border-4 border-white/80 dark:border-black/60 shadow-lg"
+                  style={{ backgroundColor: themeTransition.swatchHex }}
+                />
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-on-surface">Applying Color Theme</p>
+                <p className="text-xs font-medium text-on-surface-variant">{themeTransition.name}</p>
+              </div>
+              <div className="w-full h-1.5 rounded-full bg-surface-variant overflow-hidden">
+                <motion.div
+                  initial={{ width: '0%' }}
+                  animate={{ width: '100%' }}
+                  transition={{ duration: 2.85, ease: [0.4, 0, 0.2, 1] }}
+                  className="h-full rounded-full"
+                  style={{ backgroundColor: themeTransition.swatchHex }}
+                />
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {updateGateOverlay}
     </div>
   );
 }

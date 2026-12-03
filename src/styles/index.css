@@ -15,93 +15,92 @@
     --app-font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
     --app-font-scale: 1;
     --app-font-weight: 400;
-    --app-heading-color: #000000;
+    --app-heading-color: #0891b2;
 
-    --md-sys-color-primary: #111111;
-    --brand-teal-depth: #111111;
-    --brand-cyan-light: #262626;
+    --md-sys-color-primary: #0891b2;
+    --brand-teal-depth: #0e7490;
+    --brand-cyan-light: #22d3ee;
     --md-sys-color-on-primary: #ffffff;
-    --md-sys-color-primary-container: #e5e5ea;
-    --md-sys-color-on-primary-container: #000000;
+    --md-sys-color-primary-container: #cffafe;
+    --md-sys-color-on-primary-container: #164e63;
 
-    --md-sys-color-secondary: #0f766e;
-    --md-sys-color-secondary-container: #e6f4f1;
-    --md-sys-color-on-secondary-container: #0f5132;
+    --md-sys-color-secondary: #0284c7;
+    --md-sys-color-secondary-container: #e0f2fe;
+    --md-sys-color-on-secondary-container: #075985;
 
-    --md-sys-color-background: #f5f5f7;
+    --md-sys-color-background: #f5f7fa;
     --md-sys-color-surface: #ffffff;
     --md-sys-color-surface-container-low: #fafafa;
-    --md-sys-color-surface-container: #f4f4f5;
-    --md-sys-color-surface-container-high: #e4e4e7;
-    --md-sys-color-surface-variant: #f4f4f5;
+    --md-sys-color-surface-container: #f1f5f9;
+    --md-sys-color-surface-container-high: #e2e8f0;
+    --md-sys-color-surface-variant: #f1f5f9;
 
-    --md-sys-color-on-surface: #000000;
+    --md-sys-color-on-surface: #09090b;
     --md-sys-color-on-surface-variant: #52525b;
-    --md-sys-color-outline: #d4d4d8;
-    --md-sys-color-outline-variant: #e4e4e7;
+    --md-sys-color-outline: #cbd5e1;
+    --md-sys-color-outline-variant: #e2e8f0;
 
-    --md-sys-color-success: #0f766e;
-    --md-sys-color-success-ink: #0f766e;
-    --md-sys-color-success-container: #ecfdf5;
-    --md-sys-color-on-success-container: #065f46;
+    --md-sys-color-success: #059669;
+    --md-sys-color-success-ink: #047857;
+    --md-sys-color-success-container: #d1fae5;
+    --md-sys-color-on-success-container: #064e3b;
 
-    --md-sys-color-warning: #b45309;
-    --md-sys-color-warning-container: #fffbeb;
-    --md-sys-color-on-warning-container: #92400e;
+    --md-sys-color-warning: #d97706;
+    --md-sys-color-warning-container: #fef3c7;
+    --md-sys-color-on-warning-container: #78350f;
 
-    --md-sys-color-error: #b91c1c;
-    --md-sys-color-error-ink: #b91c1c;
-    --md-sys-color-error-container: #fef2f2;
+    --md-sys-color-error: #dc2626;
+    --md-sys-color-error-ink: #dc2626;
+    --md-sys-color-error-container: #fee2e2;
     --md-sys-color-on-error-container: #7f1d1d;
 
-    --tactile-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.03);
+    --tactile-shadow: 0 2px 8px rgba(8, 145, 178, 0.08), 0 1px 3px rgba(0, 0, 0, 0.05);
   }
 
   .dark {
     color-scheme: dark;
 
-    --app-heading-color: #ffffff;
+    --app-heading-color: #22d3ee;
 
-    --md-sys-color-primary: #ffffff;
-    --brand-teal-depth: #e5e5e5;
-    --brand-cyan-light: #d4d4d4;
-    --md-sys-color-on-primary: #000000;
-    --md-sys-color-primary-container: #1f1f1f;
-    --md-sys-color-on-primary-container: #ffffff;
+    --md-sys-color-primary: #22d3ee;
+    --brand-teal-depth: #06b6d4;
+    --brand-cyan-light: #67e8f9;
+    --md-sys-color-on-primary: #042f2e;
+    --md-sys-color-primary-container: #083344;
+    --md-sys-color-on-primary-container: #67e8f9;
 
-    --md-sys-color-secondary: #065f46;
-    --md-sys-color-secondary-container: #052e16;
-    --md-sys-color-on-secondary-container: #86efac;
+    --md-sys-color-secondary: #38bdf8;
+    --md-sys-color-secondary-container: #0c4a6e;
+    --md-sys-color-on-secondary-container: #bae6fd;
 
-    /* Pure Pitch-Black OLED Dark Mode */
+    /* Pure Pitch-Black OLED Dark Mode with High-Visibility Luminous Accents */
     --md-sys-color-background: #000000;
-    --md-sys-color-surface: #0a0a0a;
-    --md-sys-color-surface-container-low: #0a0a0a;
-    --md-sys-color-surface-container: #121212;
-    --md-sys-color-surface-container-high: #1c1c1c;
-    --md-sys-color-surface-variant: #141414;
+    --md-sys-color-surface: #0a0a0c;
+    --md-sys-color-surface-container-low: #0a0a0c;
+    --md-sys-color-surface-container: #121316;
+    --md-sys-color-surface-container-high: #1c1e24;
+    --md-sys-color-surface-variant: #14161a;
 
     --md-sys-color-on-surface: #ffffff;
-    --md-sys-color-on-surface-variant: #a3a3a3;
-    --md-sys-color-outline: #333333;
-    --md-sys-color-outline-variant: #262626;
+    --md-sys-color-on-surface-variant: #a1a1aa;
+    --md-sys-color-outline: #333842;
+    --md-sys-color-outline-variant: #252830;
 
-    /* Darker emerald green & crimson red palettes tuned for OLED dark surfaces */
-    --md-sys-color-success: #065f46;
-    --md-sys-color-success-ink: #16a34a;
+    --md-sys-color-success: #16a34a;
+    --md-sys-color-success-ink: #4ade80;
     --md-sys-color-success-container: #052e16;
     --md-sys-color-on-success-container: #86efac;
 
-    --md-sys-color-warning: #d97706;
-    --md-sys-color-warning-container: #291800;
+    --md-sys-color-warning: #fbbf24;
+    --md-sys-color-warning-container: #422006;
     --md-sys-color-on-warning-container: #fde68a;
 
-    --md-sys-color-error: #7f1d1d;
-    --md-sys-color-error-ink: #dc2626;
-    --md-sys-color-error-container: #2a0a0a;
-    --md-sys-color-on-error-container: #fca5a5;
+    --md-sys-color-error: #ef4444;
+    --md-sys-color-error-ink: #f87171;
+    --md-sys-color-error-container: #3b0a0a;
+    --md-sys-color-on-error-container: #fecaca;
 
-    --tactile-shadow: 0 1px 0 rgba(255, 255, 255, 0.04);
+    --tactile-shadow: 0 1px 0 rgba(255, 255, 255, 0.06);
   }
 
   html {
@@ -196,9 +195,19 @@
   input:focus,
   textarea:focus {
     outline: none;
-    border-color: var(--md-sys-color-on-surface) !important;
-    box-shadow: none !important;
+    border-color: var(--md-sys-color-primary) !important;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--md-sys-color-primary) 20%, transparent) !important;
   }
+}
+
+/* Override Tailwind text-on-surface on headings so Heading Ink setting updates live everywhere */
+h1:not(.keep-accent),
+h2:not(.keep-accent),
+h3:not(.keep-accent),
+h4:not(.keep-accent),
+.heading-ink {
+  color: var(--app-heading-color) !important;
+  transition: color 220ms ease;
 }
 
 @layer utilities {

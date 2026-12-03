@@ -85,70 +85,81 @@ async function initDB() {
       "6th Floor": ["601", "602", "603", "604"],
     };
 
-    const defaultEmailMap = {
-      "101": ["s22cp38@gmail.com"],
-      "102": ["owner102@example.com"],
-      "103": ["owner103-a@example.com", "owner103-b@example.com"],
-      "104": ["owner104@example.com"],
-      "201": ["owner201@example.com"],
-      "202": ["owner202@example.com"],
-      "203": ["owner203@example.com"],
-      "204": ["owner204@example.com"],
-      "301": ["owner301@example.com"],
-      "302": ["owner302@example.com"],
-      "303": ["kushshah900@gmail.com"],
-      "304": ["owner304@example.com"],
-      "401": ["owner401@example.com"],
-      "402": ["owner402@example.com"],
-      "403": ["owner403@example.com"],
-      "404": ["owner404@example.com"],
-      "501": ["owner501@example.com"],
-      "502": ["owner502@example.com"],
-      "503": ["owner503@example.com"],
-      "504": ["owner504@example.com"],
-      "601": ["owner601@example.com"],
-      "602": ["owner602@example.com"],
-      "603": ["owner603@example.com"],
-      "604": ["owner604@example.com"],
+    const flatProfiles = {
+      "101": { ownerName: "Nikhil Patel", ownerPhone: "+91 9825140112", status: "Owned" },
+      "102": { ownerName: "Bhavna Shah", ownerPhone: "+91 9879231045", status: "Owned" },
+      "103": { ownerName: "Mahesh Desai", ownerPhone: "+91 9924187630", status: "Rented" },
+      "104": { ownerName: "Kavita Joshi", ownerPhone: "+91 9898345129", status: "Owned" },
+      "201": { ownerName: "Sandeep Mehta", ownerPhone: "+91 9725091844", status: "Owned" },
+      "202": { ownerName: "Hitesh Trivedi", ownerPhone: "+91 9824512098", status: "Owned" },
+      "203": { ownerName: "Ritu Parikh", ownerPhone: "+91 9909432187", status: "Owned" },
+      "204": { ownerName: "Devendra Bhatt", ownerPhone: "+91 9879654321", status: "Rented" },
+      "301": { ownerName: "Prakash Dave", ownerPhone: "+91 9978123490", status: "Owned" },
+      "302": { ownerName: "Anjali Pandya", ownerPhone: "+91 9825678912", status: "Owned" },
+      "303": { ownerName: "Kush Shah", ownerPhone: "+91 9426557314", status: "Owned" },
+      "304": { ownerName: "Jignesh Modi", ownerPhone: "+91 9712345689", status: "Empty" },
+      "401": { ownerName: "Chirag Panchal", ownerPhone: "+91 9824789012", status: "Owned" },
+      "402": { ownerName: "Meena Solanki", ownerPhone: "+91 9925112233", status: "Owned" },
+      "403": { ownerName: "Rakesh Vyas", ownerPhone: "+91 9898776655", status: "Rented" },
+      "404": { ownerName: "Sonal Raval", ownerPhone: "+91 9727889900", status: "Owned" },
+      "501": { ownerName: "Paresh Upadhyay", ownerPhone: "+91 9825334455", status: "Owned" },
+      "502": { ownerName: "Neha Chauhan", ownerPhone: "+91 9904556677", status: "Owned" },
+      "503": { ownerName: "Ketan Gohil", ownerPhone: "+91 9879110022", status: "Owned" },
+      "504": { ownerName: "Dharmesh Kothari", ownerPhone: "+91 9979445566", status: "Empty" },
+      "601": { ownerName: "Sunita Thakkar", ownerPhone: "+91 9824998877", status: "Owned" },
+      "602": { ownerName: "Vikram Jadeja", ownerPhone: "+91 9924223344", status: "Owned" },
+      "603": { ownerName: "Pooja Barot", ownerPhone: "+91 9898119922", status: "Rented" },
+      "604": { ownerName: "Ashok Nayak", ownerPhone: "+91 9725667788", status: "Owned" },
+    };
+
+    const assignedEmailMap = {
+      "101": ["shreeji4@gmail.com"],
+      "202": ["shreeji1@gmail.com"],
+      "303": ["kushshah.ce@gmail.com"],
+      "401": ["shreeji2@gmail.com"],
+      "503": ["shreeji3@gmail.com"],
     };
 
     const years = [2023, 2024, 2025, 2026, 2027, 2028];
     const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+    const flatNumbersList = [];
+    const floorLabelsList = [];
+    const statusesList = [];
+    const ownerNamesList = [];
+    const ownerPhonesList = [];
+
     for (const [floorLabel, flatNumbers] of Object.entries(floorMap)) {
       for (const flatNum of flatNumbers) {
-        const defaultOwner = flatNum === "303" ? "Kush Shah" : `Owner Flat ${flatNum}`;
-        await client.query(
-          `INSERT INTO flats (flat_number, floor_label, status, owner_name, owner_phone, maintenance_amount)
-           VALUES ($1, $2, 'Owned', $3, '', 500.00)
-           ON CONFLICT (flat_number) DO UPDATE SET floor_label = EXCLUDED.floor_label`,
-          [flatNum, floorLabel, defaultOwner]
-        );
-
-        const existingEmails = await client.query(
-          "SELECT COUNT(*) FROM flat_emails WHERE flat_number = $1",
-          [flatNum]
-        );
-        if (Number(existingEmails.rows[0].count) === 0) {
-          for (const email of defaultEmailMap[flatNum] || []) {
-            await client.query(
-              "INSERT INTO flat_emails (flat_number, email) VALUES ($1, $2) ON CONFLICT DO NOTHING",
-              [flatNum, email]
-            );
-          }
-        }
-
-        for (const y of years) {
-          for (const m of months) {
-            await client.query(
-              `INSERT INTO maintenance_status (flat_number, year, month, paid)
-               VALUES ($1, $2, $3, FALSE)
-               ON CONFLICT (flat_number, year, month) DO NOTHING`,
-              [flatNum, y, m]
-            );
-          }
-        }
+        const profile = flatProfiles[flatNum];
+        flatNumbersList.push(flatNum);
+        floorLabelsList.push(floorLabel);
+        statusesList.push(profile.status);
+        ownerNamesList.push(profile.ownerName);
+        ownerPhonesList.push(profile.ownerPhone);
       }
+    }
+
+    await client.query(
+      `INSERT INTO flats (flat_number, floor_label, status, owner_name, owner_phone, maintenance_amount)
+       SELECT f_num, f_floor, f_status, f_owner, f_phone, 500.00
+       FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[], $5::text[])
+         AS t(f_num, f_floor, f_status, f_owner, f_phone)
+       ON CONFLICT (flat_number) DO UPDATE SET floor_label = EXCLUDED.floor_label`,
+      [flatNumbersList, floorLabelsList, statusesList, ownerNamesList, ownerPhonesList]
+    );
+
+    const existingMaint = await client.query("SELECT COUNT(*) FROM maintenance_status");
+    if (Number(existingMaint.rows[0].count) < flatNumbersList.length * years.length * months.length) {
+      await client.query(
+        `INSERT INTO maintenance_status (flat_number, year, month, paid)
+         SELECT f.flat_number, y, m, FALSE
+         FROM flats f
+         CROSS JOIN UNNEST($1::int[]) AS y
+         CROSS JOIN UNNEST($2::text[]) AS m
+         ON CONFLICT (flat_number, year, month) DO NOTHING`,
+        [years, months]
+      );
     }
 
     const defaultSettings = [
@@ -166,23 +177,105 @@ async function initDB() {
       );
     }
 
-    const secretaryCheck = await client.query(
-      "SELECT id FROM users WHERE role = 'secretary' OR username = 'secretary' OR username = 'admin' LIMIT 1"
+    const seedMarker = await client.query(
+      "SELECT value FROM settings WHERE key = 'seed_v2_accounts_applied' LIMIT 1"
     );
-    if (secretaryCheck.rowCount === 0) {
-      const initialPass = process.env.ADMIN_INITIAL_PASSWORD || "Shreeji@Sec2026!";
-      const secretaryHash = bcrypt.hashSync(initialPass, 12);
-      const secretaryEmail = (process.env.EMAIL_USER || "kushshah.ce@gmail.com").trim().toLowerCase();
-      await client.query(
-        `INSERT INTO users (username, email, password_hash, full_name, role, flat_number)
-         VALUES ($1, $2, $3, $4, 'secretary', '303')
-         ON CONFLICT (username) DO NOTHING`,
-        ["secretary", secretaryEmail, secretaryHash, "Kush Shah (Secretary)"]
-      );
-    } else {
-      await client.query(
-        "UPDATE users SET role = 'secretary' WHERE username = 'admin' AND role = 'resident'"
-      );
+    if (seedMarker.rowCount === 0 || seedMarker.rows[0].value !== "true") {
+      await client.query("BEGIN");
+      try {
+        // Remove previously seeded placeholder @example.com emails and dummy owner names
+        await client.query("DELETE FROM flat_emails WHERE email LIKE '%@example.com'");
+        await client.query("DELETE FROM flat_emails WHERE flat_number = '101' AND email = 's22cp38@gmail.com'");
+        await client.query("DELETE FROM flat_emails WHERE flat_number = '303' AND email = 'kushshah900@gmail.com'");
+
+        for (const [flatNum, profile] of Object.entries(flatProfiles)) {
+          await client.query(
+            `UPDATE flats
+             SET owner_name = CASE WHEN owner_name LIKE 'Owner Flat %' OR owner_name = 'Flat Owner' THEN $2 ELSE owner_name END,
+                 owner_phone = CASE WHEN owner_phone = '' THEN $3 ELSE owner_phone END,
+                 status = CASE WHEN flat_number = $1 AND owner_name LIKE 'Owner Flat %' THEN $4 ELSE status END
+             WHERE flat_number = $1`,
+            [flatNum, profile.ownerName, profile.ownerPhone, profile.status]
+          );
+          for (const email of assignedEmailMap[flatNum] || []) {
+            await client.query(
+              "INSERT INTO flat_emails (flat_number, email) VALUES ($1, $2) ON CONFLICT DO NOTHING",
+              [flatNum, email]
+            );
+          }
+        }
+
+        // Reassign any legacy secretary/admin email collision cleanly before upserting required accounts
+        await client.query(
+          "DELETE FROM users WHERE username IN ('admin', 'secretary', 'treasurer', 'committee_member', 'resident_101') OR LOWER(email) IN ('kushshah.ce@gmail.com', 'shreeji1@gmail.com', 'shreeji2@gmail.com', 'shreeji3@gmail.com', 'shreeji4@gmail.com')"
+        );
+
+        const initialAccounts = [
+          {
+            username: "admin",
+            email: "kushshah.ce@gmail.com",
+            password: process.env.ADMIN_INITIAL_PASSWORD || "CyberKush_Shreeji",
+            fullName: "Kush Shah (Admin)",
+            role: "admin",
+            flatNumber: "303",
+            phone: flatProfiles["303"].ownerPhone,
+          },
+          {
+            username: "secretary",
+            email: "shreeji1@gmail.com",
+            password: process.env.SECRETARY_INITIAL_PASSWORD || "CyberKush",
+            fullName: `${flatProfiles["202"].ownerName} (Secretary)`,
+            role: "secretary",
+            flatNumber: "202",
+            phone: flatProfiles["202"].ownerPhone,
+          },
+          {
+            username: "treasurer",
+            email: "shreeji2@gmail.com",
+            password: process.env.TREASURER_INITIAL_PASSWORD || "CyberKush",
+            fullName: `${flatProfiles["401"].ownerName} (Treasurer)`,
+            role: "treasurer",
+            flatNumber: "401",
+            phone: flatProfiles["401"].ownerPhone,
+          },
+          {
+            username: "committee_member",
+            email: "shreeji3@gmail.com",
+            password: process.env.COMMITTEE_INITIAL_PASSWORD || "CyberKush",
+            fullName: `${flatProfiles["503"].ownerName} (Committee)`,
+            role: "committee_member",
+            flatNumber: "503",
+            phone: flatProfiles["503"].ownerPhone,
+          },
+          {
+            username: "resident_101",
+            email: "shreeji4@gmail.com",
+            password: process.env.RESIDENT101_INITIAL_PASSWORD || "CyberKush",
+            fullName: flatProfiles["101"].ownerName,
+            role: "resident",
+            flatNumber: "101",
+            phone: flatProfiles["101"].ownerPhone,
+          },
+        ];
+
+        for (const acc of initialAccounts) {
+          const passwordHash = bcrypt.hashSync(acc.password, 12);
+          await client.query(
+            `INSERT INTO users (username, email, password_hash, full_name, role, flat_number, phone)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            [acc.username, acc.email, passwordHash, acc.fullName, acc.role, acc.flatNumber, acc.phone]
+          );
+        }
+
+        await client.query(
+          `INSERT INTO settings (key, value) VALUES ('seed_v2_accounts_applied', 'true')
+           ON CONFLICT (key) DO UPDATE SET value = 'true', updated_at = NOW()`
+        );
+        await client.query("COMMIT");
+      } catch (migrationErr) {
+        await client.query("ROLLBACK");
+        throw migrationErr;
+      }
     }
 
     const noticeCount = await client.query("SELECT COUNT(*) FROM notices");

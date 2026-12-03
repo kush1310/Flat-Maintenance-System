@@ -3,7 +3,12 @@
  * with safe browser/desktop fallbacks.
  */
 
-import type { DeviceSecurityStatus, InstalledUpiApp } from '@/types';
+import type {
+  AppUpdateCheckResult,
+  DeviceSecurityStatus,
+  InstalledUpiApp,
+  UpdateDownloadProgress,
+} from '@/types';
 
 interface ShreejiBridgePluginInterface {
   saveSecureValue(args: { key: string; value: string }): Promise<{ saved: boolean }>;
@@ -46,6 +51,26 @@ interface ShreejiBridgePluginInterface {
   closeAppFromMemory(): Promise<{ closed: boolean }>;
   setScreenSecure(args: { enabled: boolean }): Promise<{ enabled: boolean }>;
   checkDeviceSecurity(): Promise<DeviceSecurityStatus>;
+  getInstalledAppVersion(): Promise<{
+    versionName: string;
+    versionCode: number;
+    online: boolean;
+    canRequestInstallPackages: boolean;
+  }>;
+  checkAppUpdate(args: { repo?: string }): Promise<AppUpdateCheckResult>;
+  downloadAndInstallUpdate(args: {
+    downloadUrl: string;
+    installCachedIfReady?: boolean;
+  }): Promise<{
+    downloaded: boolean;
+    needsInstallPermission: boolean;
+    installerLaunched?: boolean;
+  }>;
+  openInstallUnknownAppsSettings(): Promise<{ opened: boolean }>;
+  addListener?: (
+    eventName: string,
+    listenerFunc: (data: UpdateDownloadProgress) => void
+  ) => Promise<{ remove: () => Promise<void> }>;
 }
 
 type CapacitorGlobal = {
@@ -234,4 +259,86 @@ export async function inspectDeviceSecurity(): Promise<DeviceSecurityStatus> {
     };
   }
   return bridge.checkDeviceSecurity();
+}
+
+/**
+ * compareSemver
+ *
+ * Compares two semantic version strings (e.g., "v1.0.4" vs "1.0.3") cleanly.
+ *
+ * @param  {string} candidate - Candidate remote release version.
+ * @param  {string} current   - Installed version string.
+ * @returns {number} 1 if candidate > current, -1 if older, 0 if equal.
+ */
+export function compareSemver(candidate: string, current: string): number {
+  const cleanA = candidate.trim().replace(/^v/i, '').split('-')[0];
+  const cleanB = current.trim().replace(/^v/i, '').split('-')[0];
+  const partsA = cleanA.split('.').map((n) => Number.parseInt(n, 10) || 0);
+  const partsB = cleanB.split('.').map((n) => Number.parseInt(n, 10) || 0);
+  const maxLen = Math.max(partsA.length, partsB.length);
+  for (let i = 0; i < maxLen; i += 1) {
+    const a = partsA[i] ?? 0;
+    const b = partsB[i] ?? 0;
+    if (a > b) return 1;
+    if (a < b) return -1;
+  }
+  return 0;
+}
+
+/**
+ * checkGithubAppUpdateNative
+ *
+ * Performs a foreground-only check against GitHub Releases (with offline connectivity
+ * detection) so the app blocks outdated installs when online and permits seamless
+ * entry when offline until internet is restored.
+ *
+ * @param  {string} repo - GitHub owner/repo slug.
+ * @returns {Promise<AppUpdateCheckResult>} Connectivity and release metadata.
+ */
+export async function checkGithubAppUpdateNative(
+  repo = 'kush1310/Flat-Maintenance-System'
+): Promise<AppUpdateCheckResult> {
+  const bridge = getBridge();
+  if (!bridge) {
+    return {
+      offline: typeof navigator !== 'undefined' ? !navigator.onLine : false,
+      hasUpdate: false,
+      currentVersion: '1.0.4',
+    };
+  }
+  return bridge.checkAppUpdate({ repo });
+}
+
+export async function downloadAndInstallUpdateNative(
+  downloadUrl: string,
+  installCachedIfReady = false
+): Promise<{
+  downloaded: boolean;
+  needsInstallPermission: boolean;
+  installerLaunched?: boolean;
+}> {
+  const bridge = getBridge();
+  if (!bridge) {
+    window.open(downloadUrl, '_blank', 'noopener,noreferrer');
+    return { downloaded: true, needsInstallPermission: false, installerLaunched: true };
+  }
+  return bridge.downloadAndInstallUpdate({ downloadUrl, installCachedIfReady });
+}
+
+export async function openInstallUnknownAppsSettingsNative(): Promise<boolean> {
+  const bridge = getBridge();
+  if (!bridge) return false;
+  const res = await bridge.openInstallUnknownAppsSettings();
+  return res.opened;
+}
+
+export async function subscribeUpdateDownloadProgress(
+  listener: (progress: UpdateDownloadProgress) => void
+): Promise<() => Promise<void>> {
+  const bridge = getBridge();
+  if (!bridge?.addListener) {
+    return async () => {};
+  }
+  const handle = await bridge.addListener('updateDownloadProgress', listener);
+  return () => handle.remove();
 }

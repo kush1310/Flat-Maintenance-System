@@ -7,17 +7,14 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import type { AuthUser, UserRole } from '@/types';
+import type { AuthUser } from '@/types';
 import {
-  enterSandboxSession,
   forgotSendOtp,
   forgotVerifyReset,
-  getActiveAppMode,
   loginSendOtp,
   loginVerifyOtp,
   registerSendOtp,
   registerVerifyOtp,
-  setActiveAppMode,
 } from '@/services/api';
 import {
   checkNotificationPermissionNative,
@@ -217,13 +214,6 @@ function LoginView({
     }
   };
 
-  const handleSandboxEnter = async (role: UserRole) => {
-    const allowed = await verifyNotificationsActive(true);
-    if (!allowed) return;
-    const user = await enterSandboxSession(role);
-    onAuthenticated(user);
-  };
-
   return (
     <main className="min-h-screen flex flex-col justify-center px-4 py-6 pt-safe pb-safe bg-[var(--md-sys-color-background)]">
       <motion.div
@@ -251,7 +241,7 @@ function LoginView({
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 onClick={handleFieldInteraction}
-                placeholder="e.g. secretary or resident@email.com"
+                placeholder="e.g. kushshah.ce@gmail.com or admin"
                 className="w-full rounded-xl text-sm"
               />
             </div>
@@ -347,36 +337,6 @@ function LoginView({
           </form>
         </div>
 
-        {/* Offline Preview Sandbox Box */}
-        <section className="tactile-card rounded-3xl p-4 space-y-2.5">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xs font-bold text-on-surface uppercase tracking-wide">
-              Offline App Preview (No Backend Required)
-            </h2>
-          </div>
-          <p className="text-2xs text-on-surface-variant leading-relaxed">
-            Test role access, mandatory biometric blur lock, UPI payment chooser, and monochrome PDF reports locally:
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            {(
-              [
-                { role: 'secretary', label: 'Secretary (Bio Lock)' },
-                { role: 'treasurer', label: 'Treasurer (Bio Lock)' },
-                { role: 'committee_member', label: 'Committee (Bio Lock)' },
-                { role: 'resident', label: 'Resident (Flat 101)' },
-              ] as const
-            ).map((item) => (
-              <button
-                key={item.role}
-                type="button"
-                onClick={() => void handleSandboxEnter(item.role)}
-                className="py-2.5 px-3 rounded-xl bg-surface-variant border border-outline-variant hover:border-on-surface text-on-surface text-2xs font-bold transition-colors"
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </section>
       </motion.div>
 
       {/* 2FA OTP Modal */}
@@ -635,14 +595,6 @@ function ForgotPasswordView({ onBack }: { readonly onBack: () => void }) {
   const [err, setErr] = useState('');
   const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
-  const [mode, setMode] = useState<'live' | 'sandbox'>(() => getActiveAppMode());
-
-  const handleModeToggle = (nextMode: 'live' | 'sandbox') => {
-    setMode(nextMode);
-    setActiveAppMode(nextMode);
-    setErr('');
-    setInfo('');
-  };
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -657,10 +609,8 @@ function ForgotPasswordView({ onBack }: { readonly onBack: () => void }) {
 
     setLoading(true);
     try {
-      const res = await forgotSendOtp(flatNumber, cleanEmail);
-      if (res.simulated) {
-        setInfo(`Offline Preview: OTP verified for Flat ${flatNumber}. Use code 123456 below.`);
-      }
+      await forgotSendOtp(flatNumber, cleanEmail);
+      setInfo(`A 6-digit recovery code has been sent to ${cleanEmail}.`);
       setStep('reset');
     } catch (error) {
       setErr(error instanceof Error ? error.message : 'Unable to send OTP.');
@@ -696,29 +646,11 @@ function ForgotPasswordView({ onBack }: { readonly onBack: () => void }) {
   return (
     <main className="min-h-screen flex flex-col justify-center px-4 py-8 pt-safe pb-safe bg-[var(--md-sys-color-background)]">
       <div className="tactile-card w-full max-w-md mx-auto rounded-3xl p-6 space-y-4">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h1 className="text-lg font-bold text-on-surface">Reset Password</h1>
-            <p className="text-2xs text-on-surface-variant">
-              Flat number & linked email verification required
-            </p>
-          </div>
-          <div className="flex rounded-xl border border-outline-variant p-0.5 text-[10px] font-bold">
-            <button
-              type="button"
-              onClick={() => handleModeToggle('live')}
-              className={`px-2 py-1 rounded-lg ${mode === 'live' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'}`}
-            >
-              Live
-            </button>
-            <button
-              type="button"
-              onClick={() => handleModeToggle('sandbox')}
-              className={`px-2 py-1 rounded-lg ${mode === 'sandbox' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'}`}
-            >
-              Preview
-            </button>
-          </div>
+        <div>
+          <h1 className="text-lg font-bold text-on-surface">Reset Password</h1>
+          <p className="text-2xs text-on-surface-variant">
+            Flat number &amp; linked email verification required
+          </p>
         </div>
 
         {step === 'email' && (

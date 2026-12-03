@@ -601,7 +601,15 @@ function CommitteeMaintenanceView({
                     {att.months.join(', ')} ({att.year}) • {att.upi_app_name || 'UPI'}
                   </p>
                 </div>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-surface-variant border border-outline-variant text-on-surface">
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                    att.status === 'VERIFIED'
+                      ? 'bg-success-container text-success-ink border-success/40'
+                      : att.status === 'FAILED' || att.status === 'CANCELLED'
+                      ? 'bg-error-container text-error-ink border-error/40'
+                      : 'bg-warning-container text-[var(--md-sys-color-on-warning-container)] border-warning/40'
+                  }`}
+                >
                   {att.status}
                 </span>
               </div>
@@ -886,7 +894,17 @@ function ResidentPaymentView({
               </div>
               <div className="text-right flex-shrink-0">
                 <p className="font-bold text-on-surface">Rs. {att.amount}</p>
-                <p className="text-[10px] font-bold text-on-surface-variant">{att.status}</p>
+                <p
+                  className={`text-[10px] font-bold ${
+                    att.status === 'VERIFIED'
+                      ? 'text-success-ink'
+                      : att.status === 'FAILED' || att.status === 'CANCELLED'
+                      ? 'text-error-ink'
+                      : 'text-warning'
+                  }`}
+                >
+                  {att.status}
+                </p>
               </div>
             </div>
           ))}

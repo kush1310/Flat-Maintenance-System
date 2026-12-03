@@ -17,6 +17,8 @@ import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.pdf.PdfRenderer
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -44,15 +46,22 @@ import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
+import com.shreejicomplex.finance.BuildConfig
 import com.shreejicomplex.finance.MainActivity
 import com.shreejicomplex.finance.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.BufferedInputStream
+import java.io.BufferedReader
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.InputStreamReader
+import java.net.HttpURLConnection
+import java.net.URL
 import java.nio.charset.StandardCharsets
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -796,5 +805,356 @@ class ShreejiBridgePlugin : Plugin() {
             "/data/adb/magisk"
         )
         return paths.any { File(it).exists() }
+    }
+
+    /* =========================================================================
+       FOREGROUND-ONLY GITHUB RELEASE AUTO-UPDATER (ZERO BACKGROUND SERVICES)
+       ========================================================================= */
+
+    private fun isNetworkOnline(): Boolean {
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val network = cm.activeNetwork ?: return false
+                val caps = cm.getNetworkCapabilities(network) ?: return false
+                val hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                val validated = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) || hasInternet
+                } else {
+                    hasInternet
+                }
+                hasInternet && validated
+            } else {
+                @Suppress("DEPRECATION")
+                cm.activeNetworkInfo?.isConnected == true
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun compareSemverStrings(candidate: String, current: String): Int {
+        val cleanA = candidate.trim().removePrefix("v").removePrefix("V").split("-")[0]
+        val cleanB = current.trim().removePrefix("v").removePrefix("V").split("-")[0]
+        val partsA = cleanA.split(".").map { it.toIntOrNull() ?: 0 }
+        val partsB = cleanB.split(".").map { it.toIntOrNull() ?: 0 }
+        val maxLen = maxOf(partsA.size, partsB.size)
+        for (i in 0 until maxLen) {
+            val a = partsA.getOrElse(i) { 0 }
+            val b = partsB.getOrElse(i) { 0 }
+            if (a != b) return a.compareTo(b)
+        }
+        return 0
+    }
+
+    private fun isTrustedGithubReleaseUrl(urlStr: String): Boolean {
+        return urlStr.startsWith("https://github.com/") ||
+            urlStr.startsWith("https://api.github.com/") ||
+            urlStr.startsWith("https://objects.githubusercontent.com/") ||
+            urlStr.startsWith("https://release-assets.githubusercontent.com/")
+    }
+
+    @PluginMethod
+    fun getInstalledAppVersion(call: PluginCall) {
+        val installedVer = try {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+                ?: BuildConfig.VERSION_NAME
+        } catch (_: Exception) {
+            BuildConfig.VERSION_NAME
+        }
+        val canInstall = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            context.packageManager.canRequestPackageInstalls()
+        } else {
+            true
+        }
+        call.resolve(JSObject().apply {
+            put("versionName", installedVer)
+            put("versionCode", BuildConfig.VERSION_CODE)
+            put("online", isNetworkOnline())
+            put("canRequestInstallPackages", canInstall)
+        })
+    }
+
+    @PluginMethod
+    fun checkAppUpdate(call: PluginCall) {
+        val repoSlug = call.getString("repo", "kush1310/Flat-Maintenance-System")?.trim()
+            ?.takeIf { Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").matches(it) }
+            ?: "kush1310/Flat-Maintenance-System"
+
+        val currentVer = try {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+                ?: BuildConfig.VERSION_NAME
+        } catch (_: Exception) {
+            BuildConfig.VERSION_NAME
+        }
+
+        if (!isNetworkOnline()) {
+            call.resolve(JSObject().apply {
+                put("offline", true)
+                put("hasUpdate", false)
+                put("currentVersion", currentVer)
+            })
+            return
+        }
+
+        pluginScope.launch {
+            try {
+                val apiUrl = URL("https://api.github.com/repos/$repoSlug/releases/latest")
+                val conn = (apiUrl.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 9000
+                    readTimeout = 9000
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("User-Agent", "Solvance-Android/$currentVer")
+                }
+
+                val statusCode = conn.responseCode
+                if (statusCode in 200..299) {
+                    val rawJson = BufferedReader(InputStreamReader(conn.inputStream)).use { it.readText() }
+                    conn.disconnect()
+                    val rel = JSONObject(rawJson)
+                    val tagName = rel.optString("tag_name", "").trim()
+                    val latestVer = tagName.removePrefix("v").removePrefix("V")
+                    val releaseTitle = rel.optString("name", "Solvance $tagName").trim()
+                    val releaseNotes = rel.optString("body", "").trim()
+                    val releasePageUrl = rel.optString("html_url", "https://github.com/$repoSlug/releases/latest")
+
+                    var apkUrl = ""
+                    var assetName = ""
+                    var assetSize: Long = 0
+                    val assets = rel.optJSONArray("assets")
+                    if (assets != null) {
+                        for (i in 0 until assets.length()) {
+                            val asset = assets.getJSONObject(i)
+                            val name = asset.optString("name", "")
+                            if (name.endsWith(".apk", ignoreCase = true)) {
+                                apkUrl = asset.optString("browser_download_url", "")
+                                assetName = name
+                                assetSize = asset.optLong("size", 0L)
+                                break
+                            }
+                        }
+                    }
+
+                    val hasUpdate = latestVer.isNotEmpty() && compareSemverStrings(latestVer, currentVer) > 0
+                    call.resolve(JSObject().apply {
+                        put("offline", false)
+                        put("hasUpdate", hasUpdate)
+                        put("currentVersion", currentVer)
+                        put("latestVersion", latestVer)
+                        put("tagName", tagName)
+                        put("releaseTitle", releaseTitle)
+                        put("releaseNotes", releaseNotes)
+                        put("downloadUrl", apkUrl)
+                        put("assetName", assetName)
+                        put("assetSizeBytes", assetSize)
+                        put("releasePageUrl", releasePageUrl)
+                    })
+                    return@launch
+                }
+                conn.disconnect()
+
+                // Fallback via GitHub web redirect when anonymous API rate limit hits
+                val redirectUrl = URL("https://github.com/$repoSlug/releases/latest")
+                val rConn = (redirectUrl.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "HEAD"
+                    instanceFollowRedirects = false
+                    connectTimeout = 9000
+                    readTimeout = 9000
+                    setRequestProperty("User-Agent", "Solvance-Android/$currentVer")
+                }
+                val location = rConn.getHeaderField("Location") ?: ""
+                rConn.disconnect()
+
+                val tagMatch = Regex("/releases/tag/(v?[^/?#]+)").find(location)
+                if (tagMatch != null) {
+                    val tagName = tagMatch.groupValues[1]
+                    val latestVer = tagName.removePrefix("v").removePrefix("V")
+                    val hasUpdate = compareSemverStrings(latestVer, currentVer) > 0
+                    val fallbackAsset = "Solvance-$tagName.apk"
+                    call.resolve(JSObject().apply {
+                        put("offline", false)
+                        put("hasUpdate", hasUpdate)
+                        put("currentVersion", currentVer)
+                        put("latestVersion", latestVer)
+                        put("tagName", tagName)
+                        put("releaseTitle", "Solvance $tagName")
+                        put("releaseNotes", "A newer version of Solvance is ready to install.")
+                        put("downloadUrl", "https://github.com/$repoSlug/releases/download/$tagName/$fallbackAsset")
+                        put("assetName", fallbackAsset)
+                        put("assetSizeBytes", 0L)
+                        put("releasePageUrl", "https://github.com/$repoSlug/releases/tag/$tagName")
+                    })
+                    return@launch
+                }
+
+                call.resolve(JSObject().apply {
+                    put("offline", !isNetworkOnline())
+                    put("hasUpdate", false)
+                    put("currentVersion", currentVer)
+                    put("error", "Release metadata temporarily unavailable (HTTP $statusCode).")
+                })
+            } catch (e: Exception) {
+                call.resolve(JSObject().apply {
+                    put("offline", !isNetworkOnline())
+                    put("hasUpdate", false)
+                    put("currentVersion", currentVer)
+                    put("error", e.message ?: "Unable to verify updates right now.")
+                })
+            }
+        }
+    }
+
+    @PluginMethod
+    fun openInstallUnknownAppsSettings(call: PluginCall) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${context.packageName}")
+                ).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                }
+                activity.startActivity(intent)
+            }
+            call.resolve(JSObject().apply { put("opened", true) })
+        } catch (_: Exception) {
+            call.resolve(JSObject().apply { put("opened", false) })
+        }
+    }
+
+    @PluginMethod
+    fun downloadAndInstallUpdate(call: PluginCall) {
+        val rawUrl = call.getString("downloadUrl")?.trim() ?: ""
+        val fallbackCachedOnly = call.getBoolean("installCachedIfReady", false) ?: false
+        if (rawUrl.isEmpty() || !isTrustedGithubReleaseUrl(rawUrl)) {
+            call.reject("Invalid or untrusted update download URL.")
+            return
+        }
+
+        pluginScope.launch {
+            try {
+                val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
+                val apkFile = File(updatesDir, "Solvance-update.apk")
+
+                val cachedValid = fallbackCachedOnly && apkFile.exists() && apkFile.length() > 100_000L
+                if (!cachedValid) {
+                    updatesDir.listFiles()?.forEach { old -> if (old != apkFile) old.delete() }
+                    var currentUrl = rawUrl
+                    var conn: HttpURLConnection? = null
+                    var hop = 0
+                    while (hop < 6) {
+                        val c = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                            requestMethod = "GET"
+                            instanceFollowRedirects = false
+                            connectTimeout = 15000
+                            readTimeout = 30000
+                            setRequestProperty("User-Agent", "Solvance-Android-Updater")
+                        }
+                        val code = c.responseCode
+                        if (code in 300..399) {
+                            val nextLoc = c.getHeaderField("Location") ?: ""
+                            c.disconnect()
+                            if (!nextLoc.startsWith("https://")) {
+                                throw SecurityException("Blocked non-HTTPS update redirect.")
+                            }
+                            currentUrl = nextLoc
+                            hop += 1
+                            continue
+                        }
+                        conn = c
+                        break
+                    }
+
+                    val activeConn = conn ?: throw RuntimeException("Too many download redirects.")
+                    if (activeConn.responseCode !in 200..299) {
+                        val errCode = activeConn.responseCode
+                        activeConn.disconnect()
+                        throw RuntimeException("Download returned HTTP $errCode.")
+                    }
+
+                    val totalBytes = activeConn.contentLengthLong
+                    val tmpFile = File(updatesDir, "Solvance-update.tmp")
+                    BufferedInputStream(activeConn.inputStream).use { input ->
+                        FileOutputStream(tmpFile).use { output ->
+                            val buf = ByteArray(16 * 1024)
+                            var downloaded: Long = 0
+                            var lastEmitPercent = -1
+                            while (true) {
+                                val read = input.read(buf)
+                                if (read == -1) break
+                                output.write(buf, 0, read)
+                                downloaded += read
+                                val pct = if (totalBytes > 0) {
+                                    ((downloaded * 100) / totalBytes).toInt().coerceIn(0, 100)
+                                } else {
+                                    -1
+                                }
+                                if (pct != lastEmitPercent && (pct % 4 == 0 || pct == 100 || pct < 0)) {
+                                    lastEmitPercent = pct
+                                    notifyListeners(
+                                        "updateDownloadProgress",
+                                        JSObject().apply {
+                                            put("percent", pct)
+                                            put("downloadedBytes", downloaded)
+                                            put("totalBytes", totalBytes)
+                                        }
+                                    )
+                                }
+                            }
+                            output.flush()
+                        }
+                    }
+                    activeConn.disconnect()
+
+                    if (tmpFile.length() < 100_000L) {
+                        tmpFile.delete()
+                        throw RuntimeException("Downloaded update file appears incomplete.")
+                    }
+                    val magic = ByteArray(2)
+                    tmpFile.inputStream().use { it.read(magic) }
+                    if (magic[0] != 0x50.toByte() || magic[1] != 0x4B.toByte()) {
+                        tmpFile.delete()
+                        throw RuntimeException("Downloaded file is not a valid Android APK package.")
+                    }
+                    if (apkFile.exists()) apkFile.delete()
+                    tmpFile.renameTo(apkFile)
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                    !context.packageManager.canRequestPackageInstalls()
+                ) {
+                    call.resolve(JSObject().apply {
+                        put("downloaded", true)
+                        put("needsInstallPermission", true)
+                    })
+                    return@launch
+                }
+
+                val apkUri = FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    apkFile
+                )
+                val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(apkUri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                withContext(Dispatchers.Main) {
+                    activity.startActivity(installIntent)
+                }
+
+                call.resolve(JSObject().apply {
+                    put("downloaded", true)
+                    put("needsInstallPermission", false)
+                    put("installerLaunched", true)
+                })
+            } catch (e: Exception) {
+                call.reject(e.message ?: "Update download failed.")
+            }
+        }
     }
 }

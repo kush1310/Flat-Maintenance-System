@@ -40,7 +40,7 @@ export function TopAppBar({
           <button
             type="button"
             onClick={onToggleDark}
-            className="touch-target flex items-center justify-center rounded-xl hover:bg-surface-variant text-on-surface transition-colors"
+            className="touch-target flex items-center justify-center rounded-xl hover:bg-surface-variant text-primary transition-colors"
             aria-label="Toggle Light or Dark Theme"
           >
             <MaterialIcon name={darkMode ? 'sun' : 'moon'} className="w-5 h-5" />
@@ -49,12 +49,14 @@ export function TopAppBar({
           <button
             type="button"
             onClick={onOpenNotifications}
-            className="relative touch-target flex items-center justify-center rounded-xl hover:bg-surface-variant text-on-surface transition-colors"
+            className={`relative touch-target flex items-center justify-center rounded-xl hover:bg-surface-variant transition-colors ${
+              unreadCount > 0 ? 'text-primary' : 'text-on-surface'
+            }`}
             aria-label="Open Notifications"
           >
             <MaterialIcon name="notifications" className="w-5 h-5" />
             {unreadCount > 0 && (
-              <span className="absolute top-2 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-error text-white text-[10px] font-bold flex items-center justify-center">
+              <span className="absolute top-1.5 right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-error text-white ring-2 ring-surface shadow-sm text-[10px] font-bold flex items-center justify-center">
                 {unreadCount > 9 ? '9+' : unreadCount}
               </span>
             )}
@@ -111,13 +113,13 @@ export function BottomNavbar({
                 <motion.div
                   layoutId="nav-active-pill"
                   transition={{ type: 'spring', stiffness: 480, damping: 36 }}
-                  className="absolute inset-0 rounded-xl bg-primary-container border border-outline/40"
+                  className="absolute inset-0 rounded-xl bg-primary-container border border-primary/40"
                 />
               )}
               <MaterialIcon
                 name={icon}
                 className={`relative z-10 w-5 h-5 transition-opacity duration-150 ${
-                  active ? 'text-on-surface opacity-100' : 'text-on-surface-variant opacity-55'
+                  active ? 'text-[var(--md-sys-color-on-primary-container)] opacity-100' : 'text-on-surface-variant opacity-70'
                 }`}
               />
               {active ? (
@@ -125,12 +127,12 @@ export function BottomNavbar({
                   initial={{ opacity: 0, y: 2 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.14 }}
-                  className="relative z-10 text-[10px] font-bold text-on-surface tracking-tight"
+                  className="relative z-10 text-[10px] font-bold text-[var(--md-sys-color-on-primary-container)] tracking-tight"
                 >
                   {label}
                 </motion.span>
               ) : (
-                <span className="relative z-10 text-[9px] font-medium text-on-surface-variant opacity-55 tracking-tight">
+                <span className="relative z-10 text-[9px] font-medium text-on-surface-variant opacity-70 tracking-tight">
                   {label}
                 </span>
               )}

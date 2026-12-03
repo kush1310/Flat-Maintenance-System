@@ -7,8 +7,8 @@
 const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
 
-const PRIVILEGED_ROLES = new Set(["secretary", "treasurer", "committee_member"]);
-const ALL_ROLES = new Set(["secretary", "treasurer", "committee_member", "resident"]);
+const PRIVILEGED_ROLES = new Set(["admin", "secretary", "treasurer", "committee_member"]);
+const ALL_ROLES = new Set(["admin", "secretary", "treasurer", "committee_member", "resident"]);
 const VALID_MONTHS = new Set(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]);
 const VALID_FLAT_STATUSES = new Set(["Owned", "Rented", "Empty"]);
 const VALID_PAYMENT_MODES = new Set(["Cash", "UPI", "Bank Transfer", "Cheque"]);
@@ -209,8 +209,10 @@ function requireRole(...allowedRoles) {
 /**
  * isPrivilegedRole
  *
- * @param  {string} role - Role string.
- * @returns {boolean} True for secretary, treasurer, or committee_member.
+ * Determines whether a user role holds society management authority.
+ *
+ * @param  {string} role - Account role identifier.
+ * @returns {boolean} True for admin, secretary, treasurer, or committee_member.
  */
 function isPrivilegedRole(role) {
   return PRIVILEGED_ROLES.has(role);
