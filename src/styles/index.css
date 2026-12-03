@@ -1,0 +1,187 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* =============================================================================
+   Shreeji Complex Finance — Cyan Modernity + Material 3 Expressive System
+   Fused with Glassmorphic Surfaces & Neo-Skeuomorphic Tactile Micro-Depth
+   Responsive across Samsung OneUI, Xiaomi MIUI/HyperOS, Redmi, Realme, Vivo, OnePlus, Oppo
+   ============================================================================= */
+
+@layer base {
+  :root {
+    color-scheme: light;
+
+    /* Website Brand Palette (Cyan Modernity) */
+    --md-sys-color-primary: #0891b2;
+    --brand-teal-depth: #0d9488;
+    --brand-cyan-light: #06b6d4;
+    --md-sys-color-on-primary: #ffffff;
+    --md-sys-color-primary-container: #cffafe;
+    --md-sys-color-on-primary-container: #164e63;
+
+    --md-sys-color-secondary: #0d9488;
+    --md-sys-color-secondary-container: #ccfbf1;
+    --md-sys-color-on-secondary-container: #134e4a;
+
+    --md-sys-color-background: #f1f5f9;
+    --md-sys-color-surface: #ffffff;
+    --md-sys-color-surface-container-low: #f8fafc;
+    --md-sys-color-surface-container: #f1f5f9;
+    --md-sys-color-surface-container-high: #e2e8f0;
+    --md-sys-color-surface-variant: #f8fafc;
+
+    --md-sys-color-on-surface: #0f172a;
+    --md-sys-color-on-surface-variant: #64748b;
+    --md-sys-color-outline: #cbd5e1;
+    --md-sys-color-outline-variant: #e2e8f0;
+
+    --md-sys-color-success: #10b981;
+    --md-sys-color-success-container: #ecfdf5;
+    --md-sys-color-on-success-container: #065f46;
+
+    --md-sys-color-warning: #f59e0b;
+    --md-sys-color-warning-container: #fffbeb;
+    --md-sys-color-on-warning-container: #92400e;
+
+    --md-sys-color-error: #ba1a1a;
+    --md-sys-color-error-container: #ffdad6;
+    --md-sys-color-on-error-container: #410002;
+
+    /* Glassmorphism & Neo-Skeuomorphism Tokens */
+    --glass-bg: rgba(255, 255, 255, 0.78);
+    --glass-bg-strong: rgba(255, 255, 255, 0.90);
+    --glass-border: rgba(255, 255, 255, 0.65);
+    --glass-ring: rgba(8, 145, 178, 0.14);
+    --tactile-shadow: 0 10px 26px -6px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(8, 145, 178, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    --tactile-btn-shadow: 0 10px 24px -4px rgba(8, 145, 178, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.35), inset 0 -2px 4px rgba(13, 148, 136, 0.35);
+  }
+
+  .dark {
+    color-scheme: dark;
+
+    --md-sys-color-primary: #22d3ee;
+    --brand-teal-depth: #2dd4bf;
+    --brand-cyan-light: #67e8f9;
+    --md-sys-color-on-primary: #083344;
+    --md-sys-color-primary-container: #164e63;
+    --md-sys-color-on-primary-container: #cffafe;
+
+    --md-sys-color-secondary: #2dd4bf;
+    --md-sys-color-secondary-container: #115e59;
+    --md-sys-color-on-secondary-container: #ccfbf1;
+
+    --md-sys-color-background: #0b1120;
+    --md-sys-color-surface: #111827;
+    --md-sys-color-surface-container-low: #172033;
+    --md-sys-color-surface-container: #1e293b;
+    --md-sys-color-surface-container-high: #334155;
+    --md-sys-color-surface-variant: #1e293b;
+
+    --md-sys-color-on-surface: #f1f5f9;
+    --md-sys-color-on-surface-variant: #94a3b8;
+    --md-sys-color-outline: #475569;
+    --md-sys-color-outline-variant: #293548;
+
+    --md-sys-color-success: #34d399;
+    --md-sys-color-success-container: #064e3b;
+    --md-sys-color-on-success-container: #a7f3d0;
+
+    --md-sys-color-warning: #fbbf24;
+    --md-sys-color-warning-container: #451a03;
+    --md-sys-color-on-warning-container: #fde68a;
+
+    --md-sys-color-error: #ff897d;
+    --md-sys-color-error-container: #93000a;
+    --md-sys-color-on-error-container: #ffdad6;
+
+    --glass-bg: rgba(17, 24, 39, 0.76);
+    --glass-bg-strong: rgba(17, 24, 39, 0.90);
+    --glass-border: rgba(148, 163, 184, 0.16);
+    --glass-ring: rgba(34, 211, 238, 0.18);
+    --tactile-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    --tactile-btn-shadow: 0 10px 24px -4px rgba(8, 145, 178, 0.48), inset 0 1px 1px rgba(255, 255, 255, 0.2);
+  }
+
+  html,
+  body {
+    background-color: var(--md-sys-color-background);
+    color: var(--md-sys-color-on-surface);
+    font-family: 'Plus Jakarta Sans', 'Inter', 'Roboto', system-ui, sans-serif;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
+  }
+}
+
+@layer utilities {
+  .pt-safe {
+    padding-top: max(env(safe-area-inset-top, 0px), 10px);
+  }
+  .pb-safe {
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), 10px);
+  }
+
+  .glass-surface {
+    background: var(--glass-bg);
+    backdrop-filter: blur(18px) saturate(165%);
+    -webkit-backdrop-filter: blur(18px) saturate(165%);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--tactile-shadow);
+  }
+
+  .glass-surface-strong {
+    background: var(--glass-bg-strong);
+    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--tactile-shadow);
+  }
+
+  .tactile-card {
+    background: var(--md-sys-color-surface);
+    border: 1px solid var(--md-sys-color-outline-variant);
+    box-shadow: var(--tactile-shadow);
+  }
+
+  .tactile-cta {
+    background: linear-gradient(135deg, #0891b2 0%, #0d9488 100%);
+    color: #ffffff;
+    box-shadow: var(--tactile-btn-shadow);
+    transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms ease;
+  }
+
+  .tactile-cta:active {
+    transform: scale(0.975);
+  }
+
+  .cyan-hero-gradient {
+    background: linear-gradient(135deg, #0891b2 0%, #0d9488 55%, #0f766e 100%);
+  }
+
+  .shimmer-skeleton {
+    background: linear-gradient(
+      90deg,
+      var(--md-sys-color-surface-container) 25%,
+      var(--md-sys-color-surface-container-high) 50%,
+      var(--md-sys-color-surface-container) 75%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.6s linear infinite;
+  }
+
+  .touch-target {
+    min-width: 48px;
+    min-height: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

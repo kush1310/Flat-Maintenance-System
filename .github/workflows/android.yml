@@ -1,0 +1,115 @@
+name: Build & Release Shreeji Finance Android APK
+
+on:
+  push:
+    branches: [ "main", "Version_1.4(Revamped)" ]
+    tags:
+      - "v*"
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run Unit & Security Tests
+        run: npm test
+
+      - name: Build Production Web Bundle
+        run: npm run build
+
+      - name: Sync Capacitor Android Project
+        run: npx cap sync android
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: "temurin"
+          cache: "gradle"
+
+      - name: Prepare Release Keystore
+        run: |
+          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/app/shreeji-release.keystore
+          else
+            keytool -genkeypair -v -keystore android/app/shreeji-release.keystore \
+              -alias "${{ secrets.KEY_ALIAS || 'shreeji' }}" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "${{ secrets.KEYSTORE_PASSWORD || 'ShreejiVault2026' }}" \
+              -keypass "${{ secrets.KEY_PASSWORD || 'ShreejiVault2026' }}" \
+              -dname "CN=Shreeji Complex Finance, O=Shreeji Complex CHS, L=Ahmedabad, ST=Gujarat, C=IN"
+          fi
+
+      - name: Build Signed Release APK
+        env:
+          KEYSTORE_FILE: shreeji-release.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || 'ShreejiVault2026' }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS || 'shreeji' }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'ShreejiVault2026' }}
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Package Versioned APK
+        id: pkg
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG_NAME="${GITHUB_REF_NAME}"
+          else
+            PKG_VER=$(node -p "require('./package.json').version")
+            TAG_NAME="v${PKG_VER}"
+          fi
+          echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          mkdir -p release-apks
+          cp android/app/build/outputs/apk/release/app-release.apk "release-apks/ShreejiFinance-${TAG_NAME}.apk"
+          xxd -l 4 "release-apks/ShreejiFinance-${TAG_NAME}.apk"
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShreejiFinance-${{ steps.pkg.outputs.tag_name }}
+          path: release-apks/ShreejiFinance-${{ steps.pkg.outputs.tag_name }}.apk
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          name: "Shreeji Complex Finance ${{ steps.pkg.outputs.tag_name }}"
+          tag_name: ${{ steps.pkg.outputs.tag_name }}
+          body: |
+            ## Shreeji Complex Finance ${{ steps.pkg.outputs.tag_name }}
+
+            Android-only Society Maintenance, UPI Payment, Shared Reports & Complaints Portal backed by Neon PostgreSQL & Brevo SMTP.
+
+            ### Security & Feature Highlights
+            - Role-Based Access Control (`Secretary`, `Treasurer`, `Committee Member`, `Resident`).
+            - Mandatory un-cancellable Android `BiometricPrompt` + backdrop blur lock for committee accounts.
+            - Society UPI QR (Dummy test QR preconfigured) + Android UPI App Chooser pre-filling VPA and monthly maintenance amount (`Rs. 500`) + Failed/Pending/Verified payment analytics.
+            - Shared Expense, P/L, Pending Maintenance & Annual Statement PDFs with offline native `PdfRenderer` in-app preview.
+            - Hardened per EHEv1-eBook / OWASP MASVS: Keystore AES-256-GCM token vault, `allowBackup=false`, `FLAG_SECURE`, HTTPS-only network config, ProGuard/R8 stripping, parameterized SQL, and Zod validation.
+          files: |
+            release-apks/ShreejiFinance-${{ steps.pkg.outputs.tag_name }}.apk
+          generate_release_notes: false
