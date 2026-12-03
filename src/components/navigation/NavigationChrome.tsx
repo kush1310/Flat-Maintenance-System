@@ -24,7 +24,7 @@ export function TopAppBar({
   const roleLabel = user.role.replace('_', ' ').toUpperCase();
 
   return (
-    <header className="sticky top-0 z-30 bg-surface/95 pt-safe border-b border-outline-variant transition-colors duration-200">
+    <header className="fixed top-0 inset-x-0 z-40 frosted-fixed-header pt-safe border-b border-outline-variant transition-colors duration-200">
       <div className="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
         <div className="min-w-0">
           <h1 className="baron-editorial-title text-xl font-semibold text-on-surface truncate leading-none">
@@ -113,7 +113,7 @@ export function BottomNavbar({
                 <motion.div
                   layoutId="nav-active-pill"
                   transition={{ type: 'spring', stiffness: 480, damping: 36 }}
-                  className="absolute inset-0 rounded-xl bg-primary-container border border-primary/40"
+                  className="absolute inset-0 rounded-xl bg-primary-container border border-primary-soft"
                 />
               )}
               <MaterialIcon

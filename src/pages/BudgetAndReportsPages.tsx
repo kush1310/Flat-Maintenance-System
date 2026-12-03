@@ -650,7 +650,7 @@ export function ReportsPage({
           <span
             className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold flex-shrink-0 border ${
               isSocietySection && isResidentShared
-                ? 'bg-success-container text-success-ink border-success/40'
+                ? 'bg-success-container text-success-ink border-[var(--md-sys-color-success)]'
                 : 'bg-surface-variant border-outline-variant text-on-surface'
             }`}
           >

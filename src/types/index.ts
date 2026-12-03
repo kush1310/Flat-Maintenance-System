@@ -5,10 +5,10 @@
 export type UserRole = 'admin' | 'secretary' | 'treasurer' | 'committee_member' | 'resident';
 
 export type UiColorTheme =
+  | 'monochrome_bw'
   | 'ocean_teal'
   | 'cobalt_royal'
   | 'emerald_mint'
-  | 'indigo_violet'
   | 'amber_sunset';
 
 export type FlatOccupancy = 'Owned' | 'Rented' | 'Empty';

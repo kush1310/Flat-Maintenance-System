@@ -902,47 +902,80 @@ class ShreejiBridgePlugin : Plugin() {
 
         pluginScope.launch {
             try {
-                val apiUrl = URL("https://api.github.com/repos/$repoSlug/releases/latest")
-                val conn = (apiUrl.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 9000
-                    readTimeout = 9000
-                    setRequestProperty("Accept", "application/vnd.github+json")
+                // Fast-path lightweight HEAD redirect check (~300ms, zero JSON download or rate limit)
+                val headUrl = URL("https://github.com/$repoSlug/releases/latest")
+                val rConn = (headUrl.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "HEAD"
+                    instanceFollowRedirects = false
+                    connectTimeout = 2500
+                    readTimeout = 2500
                     setRequestProperty("User-Agent", "Solvance-Android/$currentVer")
                 }
+                val headStatus = rConn.responseCode
+                val location = rConn.getHeaderField("Location") ?: ""
+                rConn.disconnect()
 
-                val statusCode = conn.responseCode
-                if (statusCode in 200..299) {
-                    val rawJson = BufferedReader(InputStreamReader(conn.inputStream)).use { it.readText() }
-                    conn.disconnect()
-                    val rel = JSONObject(rawJson)
-                    val tagName = rel.optString("tag_name", "").trim()
+                val tagMatch = Regex("/releases/tag/(v?[^/?#]+)").find(location)
+                if (tagMatch != null) {
+                    val tagName = tagMatch.groupValues[1]
                     val latestVer = tagName.removePrefix("v").removePrefix("V")
-                    val releaseTitle = rel.optString("name", "Solvance $tagName").trim()
-                    val releaseNotes = rel.optString("body", "").trim()
-                    val releasePageUrl = rel.optString("html_url", "https://github.com/$repoSlug/releases/latest")
-
-                    var apkUrl = ""
-                    var assetName = ""
-                    var assetSize: Long = 0
-                    val assets = rel.optJSONArray("assets")
-                    if (assets != null) {
-                        for (i in 0 until assets.length()) {
-                            val asset = assets.getJSONObject(i)
-                            val name = asset.optString("name", "")
-                            if (name.endsWith(".apk", ignoreCase = true)) {
-                                apkUrl = asset.optString("browser_download_url", "")
-                                assetName = name
-                                assetSize = asset.optLong("size", 0L)
-                                break
-                            }
-                        }
+                    val hasUpdate = compareSemverStrings(latestVer, currentVer) > 0
+                    if (!hasUpdate) {
+                        call.resolve(JSObject().apply {
+                            put("offline", false)
+                            put("hasUpdate", false)
+                            put("currentVersion", currentVer)
+                            put("latestVersion", latestVer)
+                            put("tagName", tagName)
+                        })
+                        return@launch
                     }
 
-                    val hasUpdate = latestVer.isNotEmpty() && compareSemverStrings(latestVer, currentVer) > 0
+                    // Only fetch full release metadata when a newer version is actually detected
+                    val fallbackAsset = "Solvance-$tagName.apk"
+                    var releaseTitle = "Solvance $tagName"
+                    var releaseNotes = "A newer version of Solvance is ready to install."
+                    var apkUrl = "https://github.com/$repoSlug/releases/download/$tagName/$fallbackAsset"
+                    var assetName = fallbackAsset
+                    var assetSize: Long = 0L
+                    val releasePageUrl = "https://github.com/$repoSlug/releases/tag/$tagName"
+
+                    try {
+                        val tagApi = URL("https://api.github.com/repos/$repoSlug/releases/tags/$tagName")
+                        val apiConn = (tagApi.openConnection() as HttpURLConnection).apply {
+                            requestMethod = "GET"
+                            connectTimeout = 3500
+                            readTimeout = 4000
+                            setRequestProperty("Accept", "application/vnd.github+json")
+                            setRequestProperty("User-Agent", "Solvance-Android/$currentVer")
+                        }
+                        if (apiConn.responseCode in 200..299) {
+                            val rawJson = BufferedReader(InputStreamReader(apiConn.inputStream)).use { it.readText() }
+                            val rel = JSONObject(rawJson)
+                            releaseTitle = rel.optString("name", releaseTitle).trim()
+                            releaseNotes = rel.optString("body", releaseNotes).trim()
+                            val assets = rel.optJSONArray("assets")
+                            if (assets != null) {
+                                for (i in 0 until assets.length()) {
+                                    val asset = assets.getJSONObject(i)
+                                    val name = asset.optString("name", "")
+                                    if (name.endsWith(".apk", ignoreCase = true)) {
+                                        apkUrl = asset.optString("browser_download_url", apkUrl)
+                                        assetName = name
+                                        assetSize = asset.optLong("size", 0L)
+                                        break
+                                    }
+                                }
+                            }
+                        }
+                        apiConn.disconnect()
+                    } catch (_: Exception) {
+                        /* Fallback direct release download URL remains ready */
+                    }
+
                     call.resolve(JSObject().apply {
                         put("offline", false)
-                        put("hasUpdate", hasUpdate)
+                        put("hasUpdate", true)
                         put("currentVersion", currentVer)
                         put("latestVersion", latestVer)
                         put("tagName", tagName)
@@ -955,47 +988,12 @@ class ShreejiBridgePlugin : Plugin() {
                     })
                     return@launch
                 }
-                conn.disconnect()
-
-                // Fallback via GitHub web redirect when anonymous API rate limit hits
-                val redirectUrl = URL("https://github.com/$repoSlug/releases/latest")
-                val rConn = (redirectUrl.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "HEAD"
-                    instanceFollowRedirects = false
-                    connectTimeout = 9000
-                    readTimeout = 9000
-                    setRequestProperty("User-Agent", "Solvance-Android/$currentVer")
-                }
-                val location = rConn.getHeaderField("Location") ?: ""
-                rConn.disconnect()
-
-                val tagMatch = Regex("/releases/tag/(v?[^/?#]+)").find(location)
-                if (tagMatch != null) {
-                    val tagName = tagMatch.groupValues[1]
-                    val latestVer = tagName.removePrefix("v").removePrefix("V")
-                    val hasUpdate = compareSemverStrings(latestVer, currentVer) > 0
-                    val fallbackAsset = "Solvance-$tagName.apk"
-                    call.resolve(JSObject().apply {
-                        put("offline", false)
-                        put("hasUpdate", hasUpdate)
-                        put("currentVersion", currentVer)
-                        put("latestVersion", latestVer)
-                        put("tagName", tagName)
-                        put("releaseTitle", "Solvance $tagName")
-                        put("releaseNotes", "A newer version of Solvance is ready to install.")
-                        put("downloadUrl", "https://github.com/$repoSlug/releases/download/$tagName/$fallbackAsset")
-                        put("assetName", fallbackAsset)
-                        put("assetSizeBytes", 0L)
-                        put("releasePageUrl", "https://github.com/$repoSlug/releases/tag/$tagName")
-                    })
-                    return@launch
-                }
 
                 call.resolve(JSObject().apply {
                     put("offline", !isNetworkOnline())
                     put("hasUpdate", false)
                     put("currentVersion", currentVer)
-                    put("error", "Release metadata temporarily unavailable (HTTP $statusCode).")
+                    put("error", "Release tag temporarily unavailable (HTTP $headStatus).")
                 })
             } catch (e: Exception) {
                 call.resolve(JSObject().apply {

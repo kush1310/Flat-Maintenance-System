@@ -36,6 +36,13 @@ import {
 } from '@/services/api';
 import { buildFlatHistoryPdf, buildPendingMaintenancePdf } from '@/services/pdfGenerator';
 import { saveOrSharePdfNative } from '@/services/nativeBridge';
+import {
+  OFFICIAL_PNB_MC,
+  OFFICIAL_PNB_PAYEE,
+  OFFICIAL_PNB_QR_PATH,
+  OFFICIAL_PNB_QR_VIEWBOX,
+  OFFICIAL_PNB_VPA,
+} from '@/data/officialPnbQr';
 import { UpiAppPickerSheet } from '@/components/common/BrandAndMotion';
 import { CustomSelect, type SelectOption } from '@/components/common/AppleUI';
 
@@ -604,10 +611,10 @@ function CommitteeMaintenanceView({
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
                     att.status === 'VERIFIED'
-                      ? 'bg-success-container text-success-ink border-success/40'
+                      ? 'bg-success-container text-success-ink border-[var(--md-sys-color-success)]'
                       : att.status === 'FAILED' || att.status === 'CANCELLED'
-                      ? 'bg-error-container text-error-ink border-error/40'
-                      : 'bg-warning-container text-[var(--md-sys-color-on-warning-container)] border-warning/40'
+                      ? 'bg-error-container text-error-ink border-[var(--md-sys-color-error)]'
+                      : 'bg-warning-container text-[var(--md-sys-color-on-warning-container)] border-[var(--md-sys-color-warning)]'
                   }`}
                 >
                   {att.status}
@@ -744,21 +751,24 @@ function ResidentPaymentView({
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
   const [selectedMonths, setSelectedMonths] = useState<string[]>([]);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const [useExactPnbMatrix, setUseExactPnbMatrix] = useState<boolean>(true);
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const unitRate = myFlat?.maintenanceAmount || upiConfig.monthlyAmount || monthlyRate;
   const yearMap = myFlat?.maintenanceStatus[String(selectedYear)] || {};
   const unpaidMonths = MONTHS.filter((m) => !yearMap[m]);
   const paidMonths = MONTHS.filter((m) => Boolean(yearMap[m]));
+  const isOfficialPnbQr = upiConfig.vpa.trim().toLowerCase() === OFFICIAL_PNB_VPA;
 
   useEffect(() => {
     const activeMonths = selectedMonths.length > 0 ? selectedMonths : unpaidMonths.slice(0, 1);
     const qty = Math.max(activeMonths.length, 1);
     const total = Number((qty * unitRate).toFixed(2));
+    const mc = upiConfig.merchantCode || OFFICIAL_PNB_MC;
     const uri = `upi://pay?pa=${encodeURIComponent(upiConfig.vpa)}&pn=${encodeURIComponent(
       upiConfig.payeeName
-    )}&am=${total.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Flat ${flatId} Maint`)}`;
-    QRCode.toDataURL(uri, { width: 220, margin: 2, color: { dark: '#000000', light: '#ffffff' } })
+    )}&mc=${encodeURIComponent(mc)}&am=${total.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Flat ${flatId} Maint`)}&mode=02`;
+    QRCode.toDataURL(uri, { width: 240, margin: 2, color: { dark: '#000000', light: '#ffffff' } })
       .then(setQrDataUrl)
       .catch(() => {});
   }, [flatId, selectedMonths, unpaidMonths, unitRate, upiConfig]);
@@ -822,26 +832,83 @@ function ResidentPaymentView({
       </section>
 
       <section className="tactile-card rounded-2xl p-4 text-center space-y-3">
-        <div className="flex items-center justify-between text-left">
-          <div>
+        <div className="flex items-center justify-between text-left gap-2">
+          <div className="min-w-0">
             <h3 className="text-sm font-bold text-on-surface">Society UPI QR Payment</h3>
-            <p className="text-[11px] text-on-surface-variant">{upiConfig.payeeName}</p>
+            <p className="text-[11px] text-on-surface-variant truncate">{upiConfig.payeeName}</p>
           </div>
-          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-surface-variant border border-outline-variant text-on-surface">
+          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-success-container text-success-ink border-[var(--md-sys-color-success)] border flex-shrink-0">
             {upiConfig.qrMode} QR
           </span>
         </div>
 
-        {qrDataUrl && (
-          <div className="inline-block p-2.5 rounded-2xl bg-white border border-outline-variant">
-            <img src={qrDataUrl} alt="Society UPI QR Code" className="w-40 h-40 mx-auto" />
+        {/* Authentic Digitalized Official PNB BHIM UPI Card matching uploaded sheet */}
+        <div className="mx-auto max-w-[272px] rounded-2xl bg-white text-black border border-neutral-300 shadow-sm p-3.5 space-y-2">
+          {isOfficialPnbQr && (
+            <div className="space-y-1">
+              <div className="flex items-center justify-center gap-2 text-[11px] font-extrabold tracking-tight">
+                <span className="px-2 py-0.5 rounded bg-[#a20a3a] text-white">pnb</span>
+                <span className="text-neutral-400">|</span>
+                <span className="text-neutral-900">BHIM UPI</span>
+              </div>
+              <p className="text-[9px] font-extrabold tracking-wider uppercase text-neutral-900">
+                SCAN &amp; PAY USING ANY BHIM UPI APP
+              </p>
+            </div>
+          )}
+
+          <div className="flex justify-center">
+            {isOfficialPnbQr && useExactPnbMatrix ? (
+              <svg
+                viewBox={OFFICIAL_PNB_QR_VIEWBOX}
+                className="w-48 h-48 block"
+                role="img"
+                aria-label="Official PNB Merchant UPI QR for Shreeji Complex Flat Owners Association"
+              >
+                <rect width="65" height="65" fill="#ffffff" />
+                <path d={OFFICIAL_PNB_QR_PATH} fill="#000000" />
+              </svg>
+            ) : qrDataUrl ? (
+              <img src={qrDataUrl} alt="Society UPI QR Code" className="w-48 h-48 mx-auto block" />
+            ) : null}
+          </div>
+
+          <div className="space-y-0.5 pt-0.5">
+            <p className="font-mono text-xs font-extrabold text-black tracking-tight">
+              {upiConfig.vpa}
+            </p>
+            <p className="text-[9px] font-bold uppercase tracking-wide text-neutral-800 leading-tight">
+              MERCHANT: {isOfficialPnbQr ? OFFICIAL_PNB_PAYEE : upiConfig.payeeName}
+            </p>
+          </div>
+        </div>
+
+        {isOfficialPnbQr && (
+          <div className="flex justify-center">
+            <div className="inline-flex rounded-xl bg-surface-variant p-0.5 border border-outline-variant text-[10px] font-bold">
+              <button
+                type="button"
+                onClick={() => setUseExactPnbMatrix(true)}
+                className={`px-2.5 py-1 rounded-lg transition-colors ${
+                  useExactPnbMatrix ? 'bg-primary text-on-primary' : 'text-on-surface-variant'
+                }`}
+              >
+                Exact PNB Bank QR
+              </button>
+              <button
+                type="button"
+                onClick={() => setUseExactPnbMatrix(false)}
+                className={`px-2.5 py-1 rounded-lg transition-colors ${
+                  !useExactPnbMatrix ? 'bg-primary text-on-primary' : 'text-on-surface-variant'
+                }`}
+              >
+                Lock Rs. {amountDue} in Scan QR
+              </button>
+            </div>
           </div>
         )}
 
-        <div className="text-xs space-y-0.5">
-          <p className="font-mono font-bold text-on-surface">{upiConfig.vpa}</p>
-          <p className="text-[11px] text-on-surface-variant">{upiConfig.qrNote}</p>
-        </div>
+        <p className="text-[11px] text-on-surface-variant">{upiConfig.qrNote}</p>
 
         {unpaidMonths.length > 0 ? (
           <button

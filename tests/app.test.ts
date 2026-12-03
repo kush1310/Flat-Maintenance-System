@@ -14,6 +14,14 @@ import {
   DEFAULT_FONT_CUSTOMIZATION,
   UI_COLOR_THEMES,
 } from '../src/components/common/AppleUI';
+import {
+  OFFICIAL_PNB_MC,
+  OFFICIAL_PNB_PAYEE,
+  OFFICIAL_PNB_QR_PATH,
+  OFFICIAL_PNB_QR_VIEWBOX,
+  OFFICIAL_PNB_RAW_URI,
+  OFFICIAL_PNB_VPA,
+} from '../src/data/officialPnbQr';
 import { orderReportsForDisplay } from '../src/pages/BudgetAndReportsPages';
 import type { BudgetTransaction, FlatRecord, SharedReportSummary } from '../src/types';
 
@@ -85,16 +93,16 @@ describe('Solvance Core Roles, Auto-Updater, Themes & B&W PDF Generation', () =>
   });
 
   it('compares semantic versions accurately for mandatory GitHub release updates', () => {
-    expect(compareSemver('v1.0.4', '1.0.3')).toBe(1);
+    expect(compareSemver('v1.0.5', '1.0.4')).toBe(1);
     expect(compareSemver('1.1.0', '1.0.9')).toBe(1);
-    expect(compareSemver('v1.0.4', '1.0.4')).toBe(0);
-    expect(compareSemver('1.0.2', '1.0.4')).toBe(-1);
+    expect(compareSemver('v1.0.5', '1.0.5')).toBe(0);
+    expect(compareSemver('1.0.2', '1.0.5')).toBe(-1);
   });
 
-  it('exposes exactly 5 curated UI color themes with ocean_teal as flagship default', () => {
+  it('exposes exactly 5 curated UI color themes with monochrome_bw as flagship default', () => {
     expect(UI_COLOR_THEMES.length).toBe(5);
-    expect(DEFAULT_FONT_CUSTOMIZATION.uiTheme).toBe('ocean_teal');
-    expect(UI_COLOR_THEMES[0].id).toBe('ocean_teal');
+    expect(DEFAULT_FONT_CUSTOMIZATION.uiTheme).toBe('monochrome_bw');
+    expect(UI_COLOR_THEMES[0].id).toBe('monochrome_bw');
     UI_COLOR_THEMES.forEach((t) => {
       expect(t.light.primary).toMatch(/^#[0-9a-fA-F]{6}$/);
       expect(t.dark.primary).toMatch(/^#[0-9a-fA-F]{6}$/);
@@ -111,7 +119,7 @@ describe('Solvance Core Roles, Auto-Updater, Themes & B&W PDF Generation', () =>
         ownerName: 'Nikhil Patel',
         ownerPhone: '+91 9825140112',
         maintenanceAmount: 500,
-        emails: ['shreeji4@gmail.com'],
+        emails: ['linuxuser.sys@gmail.com'],
         maintenanceStatus: { '2026': { Jan: true, Feb: false } },
         paymentHistory: [],
       },
@@ -181,5 +189,16 @@ describe('Solvance Core Roles, Auto-Updater, Themes & B&W PDF Generation', () =>
     expect(personalReports.length).toBe(1);
     expect(ordered[0].shared_by_role).toBe('admin');
     expect(ordered[1].report_type).toBe('flat_history');
+  });
+
+  it('embeds exact digitalized official PNB BHIM UPI QR constants and vector path', () => {
+    expect(OFFICIAL_PNB_VPA).toBe('9428900314m@pnb');
+    expect(OFFICIAL_PNB_PAYEE).toBe('SHRIJI COMPLEX FLAT OWNERS ASSOCIATION');
+    expect(OFFICIAL_PNB_MC).toBe('1520');
+    expect(OFFICIAL_PNB_QR_VIEWBOX).toBe('0 0 65 65');
+    expect(OFFICIAL_PNB_RAW_URI).toContain('pa=9428900314m@pnb');
+    expect(OFFICIAL_PNB_RAW_URI).toContain('mode=02');
+    expect(OFFICIAL_PNB_QR_PATH.startsWith('M')).toBe(true);
+    expect(OFFICIAL_PNB_QR_PATH.length).toBeGreaterThan(5000);
   });
 });

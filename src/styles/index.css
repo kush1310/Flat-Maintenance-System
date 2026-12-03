@@ -15,30 +15,30 @@
     --app-font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
     --app-font-scale: 1;
     --app-font-weight: 400;
-    --app-heading-color: #0891b2;
+    --app-heading-color: #09090b;
 
-    --md-sys-color-primary: #0891b2;
-    --brand-teal-depth: #0e7490;
-    --brand-cyan-light: #22d3ee;
+    --md-sys-color-primary: #111111;
+    --brand-teal-depth: #111111;
+    --brand-cyan-light: #262626;
     --md-sys-color-on-primary: #ffffff;
-    --md-sys-color-primary-container: #cffafe;
-    --md-sys-color-on-primary-container: #164e63;
+    --md-sys-color-primary-container: #e5e5ea;
+    --md-sys-color-on-primary-container: #000000;
 
-    --md-sys-color-secondary: #0284c7;
-    --md-sys-color-secondary-container: #e0f2fe;
-    --md-sys-color-on-secondary-container: #075985;
+    --md-sys-color-secondary: #059669;
+    --md-sys-color-secondary-container: #d1fae5;
+    --md-sys-color-on-secondary-container: #064e3b;
 
-    --md-sys-color-background: #f5f7fa;
+    --md-sys-color-background: #f5f5f7;
     --md-sys-color-surface: #ffffff;
     --md-sys-color-surface-container-low: #fafafa;
-    --md-sys-color-surface-container: #f1f5f9;
-    --md-sys-color-surface-container-high: #e2e8f0;
-    --md-sys-color-surface-variant: #f1f5f9;
+    --md-sys-color-surface-container: #f4f4f5;
+    --md-sys-color-surface-container-high: #e4e4e7;
+    --md-sys-color-surface-variant: #f4f4f5;
 
     --md-sys-color-on-surface: #09090b;
     --md-sys-color-on-surface-variant: #52525b;
-    --md-sys-color-outline: #cbd5e1;
-    --md-sys-color-outline-variant: #e2e8f0;
+    --md-sys-color-outline: #d4d4d8;
+    --md-sys-color-outline-variant: #e4e4e7;
 
     --md-sys-color-success: #059669;
     --md-sys-color-success-ink: #047857;
@@ -54,24 +54,24 @@
     --md-sys-color-error-container: #fee2e2;
     --md-sys-color-on-error-container: #7f1d1d;
 
-    --tactile-shadow: 0 2px 8px rgba(8, 145, 178, 0.08), 0 1px 3px rgba(0, 0, 0, 0.05);
+    --tactile-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
   }
 
   .dark {
     color-scheme: dark;
 
-    --app-heading-color: #22d3ee;
+    --app-heading-color: #ffffff;
 
-    --md-sys-color-primary: #22d3ee;
-    --brand-teal-depth: #06b6d4;
-    --brand-cyan-light: #67e8f9;
-    --md-sys-color-on-primary: #042f2e;
-    --md-sys-color-primary-container: #083344;
-    --md-sys-color-on-primary-container: #67e8f9;
+    --md-sys-color-primary: #ffffff;
+    --brand-teal-depth: #e5e5e5;
+    --brand-cyan-light: #d4d4d4;
+    --md-sys-color-on-primary: #000000;
+    --md-sys-color-primary-container: #222226;
+    --md-sys-color-on-primary-container: #ffffff;
 
-    --md-sys-color-secondary: #38bdf8;
-    --md-sys-color-secondary-container: #0c4a6e;
-    --md-sys-color-on-secondary-container: #bae6fd;
+    --md-sys-color-secondary: #16a34a;
+    --md-sys-color-secondary-container: #052e16;
+    --md-sys-color-on-secondary-container: #86efac;
 
     /* Pure Pitch-Black OLED Dark Mode with High-Visibility Luminous Accents */
     --md-sys-color-background: #000000;
@@ -217,6 +217,27 @@ h4:not(.keep-accent),
   .pb-safe {
     padding-bottom: max(env(safe-area-inset-bottom, 0px), 10px);
   }
+  .pt-header-safe {
+    padding-top: calc(max(env(safe-area-inset-top, 0px), 10px) + 4.35rem);
+  }
+
+  .frosted-fixed-header {
+    background-color: color-mix(in srgb, var(--md-sys-color-surface) 76%, transparent);
+    backdrop-filter: blur(22px) saturate(165%);
+    -webkit-backdrop-filter: blur(22px) saturate(165%);
+  }
+
+  .bg-surface-frosted {
+    background-color: color-mix(in srgb, var(--md-sys-color-surface) 92%, transparent);
+  }
+
+  .bg-primary-tint {
+    background-color: color-mix(in srgb, var(--md-sys-color-primary-container) 55%, var(--md-sys-color-surface));
+  }
+
+  .border-primary-soft {
+    border-color: color-mix(in srgb, var(--md-sys-color-primary) 42%, transparent);
+  }
 
   .glass-surface {
     background: var(--md-sys-color-surface);
@@ -266,6 +287,153 @@ h4:not(.keep-accent),
   overscroll-behavior: contain;
   touch-action: pan-y pinch-zoom;
   -webkit-overflow-scrolling: touch;
+}
+
+/* From Uiverse.io by andrew-manzyk - https://uiverse.io/andrew-manzyk/young-walrus-64 */
+/* MIT License, Copyright (c) andrew-manzyk (Andrew Manzyk) */
+.uiverse-ai-loader {
+  --color-one: #ffbf48;
+  --color-two: #be4a1d;
+  --color-three: #ffbf4780;
+  --color-four: #bf4a1d80;
+  --color-five: #ffbf4740;
+  --time-animation: 2s;
+  --uiverse-size: 1;
+  position: relative;
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  transform: scale(var(--uiverse-size));
+  box-shadow:
+    0 0 25px 0 var(--color-three),
+    0 20px 50px 0 var(--color-four);
+  animation: uiverseAiColorize calc(var(--time-animation) * 3) ease-in-out infinite;
+}
+
+.uiverse-ai-loader::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  border-top: solid 1px var(--color-one);
+  border-bottom: solid 1px var(--color-two);
+  background: linear-gradient(180deg, var(--color-five), var(--color-four));
+  box-shadow:
+    inset 0 10px 10px 0 var(--color-three),
+    inset 0 -10px 10px 0 var(--color-four);
+}
+
+.uiverse-ai-loader .uiverse-ai-box {
+  width: 100px;
+  height: 100px;
+  background: linear-gradient(
+    180deg,
+    var(--color-one) 30%,
+    var(--color-two) 70%
+  );
+}
+
+.uiverse-ai-loader .uiverse-ai-svg {
+  position: absolute;
+  inset: 0;
+}
+
+.uiverse-ai-loader .uiverse-ai-clip {
+  filter: contrast(15);
+  animation: uiverseAiRoundness calc(var(--time-animation) / 2) linear infinite;
+}
+
+.uiverse-ai-loader .uiverse-ai-clip polygon {
+  filter: blur(7px);
+}
+
+.uiverse-ai-loader .uiverse-ai-clip polygon:nth-child(1) {
+  transform-origin: 75% 25%;
+  transform: rotate(90deg);
+}
+
+.uiverse-ai-loader .uiverse-ai-clip polygon:nth-child(2) {
+  transform-origin: 50% 50%;
+  animation: uiverseAiRotation var(--time-animation) linear infinite reverse;
+}
+
+.uiverse-ai-loader .uiverse-ai-clip polygon:nth-child(3) {
+  transform-origin: 50% 60%;
+  animation: uiverseAiRotation var(--time-animation) linear infinite;
+  animation-delay: calc(var(--time-animation) / -3);
+}
+
+.uiverse-ai-loader .uiverse-ai-clip polygon:nth-child(4) {
+  transform-origin: 40% 40%;
+  animation: uiverseAiRotation var(--time-animation) linear infinite reverse;
+}
+
+.uiverse-ai-loader .uiverse-ai-clip polygon:nth-child(5) {
+  transform-origin: 40% 40%;
+  animation: uiverseAiRotation var(--time-animation) linear infinite reverse;
+  animation-delay: calc(var(--time-animation) / -2);
+}
+
+.uiverse-ai-loader .uiverse-ai-clip polygon:nth-child(6) {
+  transform-origin: 60% 40%;
+  animation: uiverseAiRotation var(--time-animation) linear infinite;
+}
+
+.uiverse-ai-loader .uiverse-ai-clip polygon:nth-child(7) {
+  transform-origin: 60% 40%;
+  animation: uiverseAiRotation var(--time-animation) linear infinite;
+  animation-delay: calc(var(--time-animation) / -1.5);
+}
+
+@keyframes uiverseAiRotation {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes uiverseAiRoundness {
+  0% {
+    filter: contrast(15);
+  }
+  20% {
+    filter: contrast(3);
+  }
+  40% {
+    filter: contrast(3);
+  }
+  60% {
+    filter: contrast(15);
+  }
+  100% {
+    filter: contrast(15);
+  }
+}
+
+@keyframes uiverseAiColorize {
+  0% {
+    filter: hue-rotate(0deg);
+  }
+  20% {
+    filter: hue-rotate(-30deg);
+  }
+  40% {
+    filter: hue-rotate(-60deg);
+  }
+  60% {
+    filter: hue-rotate(-90deg);
+  }
+  80% {
+    filter: hue-rotate(-45deg);
+  }
+  100% {
+    filter: hue-rotate(0deg);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

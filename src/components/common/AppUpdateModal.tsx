@@ -9,6 +9,7 @@
 import { motion, AnimatePresence } from 'motion/react';
 import type { AppUpdateCheckResult, UpdateDownloadProgress } from '@/types';
 import { MaterialIcon, useBodyScrollLock } from './AppleUI';
+import { UiverseAiLoader } from './UiverseAiLoader';
 
 function formatBytesMb(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0.0';
@@ -93,7 +94,10 @@ export function AppUpdateGateModals({
               )}
 
               {downloading && (
-                <div className="rounded-2xl p-3.5 bg-primary-container/60 border border-primary/40 space-y-2">
+                <div className="rounded-2xl p-3.5 bg-primary-tint border border-primary-soft space-y-2.5">
+                  <div className="flex items-center justify-center py-1">
+                    <UiverseAiLoader size={0.62} />
+                  </div>
                   <div className="flex items-center justify-between text-xs font-bold text-on-surface">
                     <span>Downloading update...</span>
                     <span>
@@ -117,7 +121,7 @@ export function AppUpdateGateModals({
               )}
 
               {needsInstallPerm && (
-                <div className="rounded-2xl p-3.5 bg-warning-container border border-warning/40 space-y-2">
+                <div className="rounded-2xl p-3.5 bg-warning-container border border-[var(--md-sys-color-warning)] space-y-2">
                   <p className="text-xs font-bold text-[var(--md-sys-color-on-warning-container)]">
                     One-Time Android Permission Needed
                   </p>

@@ -264,7 +264,7 @@ export async function inspectDeviceSecurity(): Promise<DeviceSecurityStatus> {
 /**
  * compareSemver
  *
- * Compares two semantic version strings (e.g., "v1.0.4" vs "1.0.3") cleanly.
+ * Compares two semantic version strings (e.g., "v1.0.5" vs "1.0.4") cleanly.
  *
  * @param  {string} candidate - Candidate remote release version.
  * @param  {string} current   - Installed version string.
@@ -303,7 +303,7 @@ export async function checkGithubAppUpdateNative(
     return {
       offline: typeof navigator !== 'undefined' ? !navigator.onLine : false,
       hasUpdate: false,
-      currentVersion: '1.0.4',
+      currentVersion: '1.0.5',
     };
   }
   return bridge.checkAppUpdate({ repo });

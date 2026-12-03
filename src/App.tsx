@@ -54,6 +54,12 @@ import {
 } from '@/services/nativeBridge';
 import type { AppUpdateCheckResult, UpdateDownloadProgress } from '@/types';
 import { AppUpdateGateModals } from '@/components/common/AppUpdateModal';
+import { UiverseAiLoader } from '@/components/common/UiverseAiLoader';
+import {
+  OFFICIAL_PNB_MC,
+  OFFICIAL_PNB_PAYEE,
+  OFFICIAL_PNB_VPA,
+} from '@/data/officialPnbQr';
 import {
   BackdropBlurBiometricLock,
   LegalConsentOnboardingModal,
@@ -74,14 +80,14 @@ import { BudgetPage, ReportsPage } from '@/pages/BudgetAndReportsPages';
 import { ComplaintsPage, SettingsPage } from '@/pages/ComplaintsAndSettingsPages';
 
 const DEFAULT_UPI_CONFIG: UpiConfig = {
-  vpa: 'shreejicomplex.dummy@okaxis',
-  payeeName: 'Shreeji Complex CHS',
-  merchantCode: '0000',
+  vpa: OFFICIAL_PNB_VPA,
+  payeeName: OFFICIAL_PNB_PAYEE,
+  merchantCode: OFFICIAL_PNB_MC,
   monthlyAmount: 500,
-  qrMode: 'DUMMY',
-  qrNote: 'Dummy Society QR configured',
+  qrMode: 'VERIFIED',
+  qrNote: 'Official Punjab National Bank Society QR verified by committee.',
   sampleUpiUri:
-    'upi://pay?pa=shreejicomplex.dummy@okaxis&pn=Shreeji%20Complex%20CHS&mc=0000&am=500.00&cu=INR',
+    `upi://pay?pa=${encodeURIComponent(OFFICIAL_PNB_VPA)}&pn=${encodeURIComponent(OFFICIAL_PNB_PAYEE)}&mc=${OFFICIAL_PNB_MC}&am=500.00&cu=INR&mode=02`,
 };
 
 export default function App() {
@@ -292,9 +298,18 @@ export default function App() {
       cleanupProgress = unsub;
     });
 
-    // Ensure screenshots remain enabled globally on launch (locked only during payment sheets)
+    // Ensure screenshots remain enabled globally on launch (locked only during payment sheets).
+    // Bound startup wait so a slow network/server check never stalls first paint.
     void setScreenSecureFlag(false);
-    Promise.all([runForegroundUpdateCheck(true), checkActiveSession()])
+    Promise.all([
+      Promise.race([
+        runForegroundUpdateCheck(true),
+        new Promise<void>((resolve) => {
+          setTimeout(resolve, 3800);
+        }),
+      ]),
+      checkActiveSession(),
+    ])
       .then(([, sessionUser]) => {
         if (sessionUser) {
           setUser(sessionUser);
@@ -481,8 +496,8 @@ export default function App() {
 
   if (booting) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-[var(--md-sys-color-background)] px-6 text-center">
-        <div className="w-9 h-9 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
+      <div className="min-h-screen flex flex-col items-center justify-center gap-5 bg-[var(--md-sys-color-background)] px-6 text-center">
+        <UiverseAiLoader size={0.85} label="Checking Solvance status and updates" />
         <p className="text-xs font-semibold text-on-surface-variant">
           Checking Solvance status and updates...
         </p>
@@ -521,7 +536,7 @@ export default function App() {
         onOpenNotifications={() => setNotifOpen(true)}
       />
 
-      <main className="flex-1 max-w-3xl w-full mx-auto px-4 pt-3.5">
+      <main className="flex-1 max-w-3xl w-full mx-auto px-4 pt-header-safe">
         {activeTab === 'home' && (
           <HomeOverviewPage
             user={user}
@@ -675,7 +690,7 @@ export default function App() {
                       className={`w-full rounded-2xl p-3.5 border transition-colors ${
                       n.is_read
                         ? 'bg-surface border-outline-variant opacity-80'
-                        : 'bg-primary-container/45 border-primary shadow-sm'
+                        : 'bg-primary-tint border-primary shadow-sm'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -739,28 +754,27 @@ export default function App() {
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.96, opacity: 0 }}
               transition={{ duration: 0.3 }}
-              className="w-full max-w-xs rounded-3xl bg-surface/95 border border-outline-variant p-6 text-center space-y-4 shadow-2xl"
+              className="w-full max-w-xs rounded-3xl bg-surface-frosted border border-outline-variant p-6 text-center space-y-5 shadow-2xl"
             >
-              <div className="mx-auto w-14 h-14 rounded-full flex items-center justify-center relative">
-                <span
-                  className="absolute inset-0 rounded-full animate-ping opacity-30"
-                  style={{ backgroundColor: themeTransition.swatchHex }}
-                />
-                <span
-                  className="w-10 h-10 rounded-full border-4 border-white/80 dark:border-black/60 shadow-lg"
-                  style={{ backgroundColor: themeTransition.swatchHex }}
-                />
+              <div className="pt-1 pb-1">
+                <UiverseAiLoader size={0.95} label={`Applying ${themeTransition.name}`} />
               </div>
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <p className="text-sm font-bold text-on-surface">Applying Color Theme</p>
-                <p className="text-xs font-medium text-on-surface-variant">{themeTransition.name}</p>
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-surface-variant border border-outline-variant">
+                  <span
+                    className="w-3 h-3 rounded-[3px] rotate-45 flex-shrink-0"
+                    style={{ backgroundColor: themeTransition.swatchHex }}
+                  />
+                  <span className="text-xs font-semibold text-on-surface">{themeTransition.name}</span>
+                </div>
               </div>
-              <div className="w-full h-1.5 rounded-full bg-surface-variant overflow-hidden">
+              <div className="w-full h-1.5 rounded-lg bg-surface-variant overflow-hidden">
                 <motion.div
                   initial={{ width: '0%' }}
                   animate={{ width: '100%' }}
                   transition={{ duration: 2.85, ease: [0.4, 0, 0.2, 1] }}
-                  className="h-full rounded-full"
+                  className="h-full rounded-lg"
                   style={{ backgroundColor: themeTransition.swatchHex }}
                 />
               </div>

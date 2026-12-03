@@ -231,10 +231,10 @@ export function ComplaintsPage({
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
                       c.status === 'Resolved' || c.status === 'Closed'
-                        ? 'bg-success-container text-success-ink border-success/40'
+                        ? 'bg-success-container text-success-ink border-[var(--md-sys-color-success)]'
                         : c.status === 'In Progress'
-                        ? 'bg-warning-container text-[var(--md-sys-color-on-warning-container)] border-warning/40'
-                        : 'bg-error-container text-error-ink border-error/40'
+                        ? 'bg-warning-container text-[var(--md-sys-color-on-warning-container)] border-[var(--md-sys-color-warning)]'
+                        : 'bg-error-container text-error-ink border-[var(--md-sys-color-error)]'
                     }`}
                   >
                     {c.status}
@@ -344,8 +344,9 @@ export function SettingsPage({
   readonly onLogout: () => void;
   readonly showToast: (msg: string, severity?: 'success' | 'error' | 'info' | 'warning') => void;
 }) {
-  // Equal administrative access across Secretary, Treasurer, and Committee Member
+  // Equal administrative access across Admin, Secretary, Treasurer, and Committee Member
   const isPrivileged = user.role !== 'resident';
+  const isAdmin = user.role === 'admin';
   const [rateInput, setRateInput] = useState(String(monthlyRate));
   const [vpaInput, setVpaInput] = useState(upiConfig.vpa);
   const [payeeInput, setPayeeInput] = useState(upiConfig.payeeName);
@@ -354,7 +355,6 @@ export function SettingsPage({
 
   const [emailFlat, setEmailFlat] = useState('101');
   const [newEmail, setNewEmail] = useState('');
-  const [emailOtp, setEmailOtp] = useState('');
 
   const [serverOrigin, setServerOrigin] = useState(getConfiguredServerOrigin());
   const [failoverOrigin, setFailoverOrigin] = useState(getFailoverServerOrigin());
@@ -371,8 +371,12 @@ export function SettingsPage({
     setVpaInput(upiConfig.vpa);
     setPayeeInput(upiConfig.payeeName);
     setQrModeInput(upiConfig.qrMode);
-    inspectDeviceSecurity().then(setSecStatus);
-  }, [monthlyRate, upiConfig]);
+    if (isAdmin) {
+      inspectDeviceSecurity().then(setSecStatus);
+    } else {
+      setSecStatus(null);
+    }
+  }, [monthlyRate, upiConfig, isAdmin]);
 
   const handleRequestOtp = async () => {
     await sendSettingsOtp();
@@ -403,17 +407,29 @@ export function SettingsPage({
   const handleAddFlatEmail = async () => {
     try {
       await updateFlatEmailWithOtp({
-        otp: emailOtp.trim(),
         flatNumber: emailFlat,
         email: newEmail.trim(),
         action: 'add',
       });
       setNewEmail('');
-      setEmailOtp('');
       await onReload();
       showToast(`Email added for Flat ${emailFlat}.`, 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Email update failed.', 'error');
+    }
+  };
+
+  const handleRemoveFlatEmail = async (emailToRemove: string) => {
+    try {
+      await updateFlatEmailWithOtp({
+        flatNumber: emailFlat,
+        email: emailToRemove,
+        action: 'remove',
+      });
+      await onReload();
+      showToast(`Email removed from Flat ${emailFlat}.`, 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Email removal failed.', 'error');
     }
   };
 
@@ -438,14 +454,14 @@ export function SettingsPage({
               Role: {user.role.replace('_', ' ').toUpperCase()} • Live Server
             </p>
           </div>
-          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-primary-container text-on-primary-container border border-primary/30">
-            v1.0.4
+          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-primary-container text-on-primary-container border border-primary-soft">
+            v1.0.5
           </span>
         </div>
 
         {user.biometricMandatory && (
           <div className="rounded-xl p-3 bg-surface-variant border border-outline-variant text-xs font-medium text-on-surface">
-            Compulsory Fingerprint Lock is permanently active for Secretary, Treasurer, and Committee Member accounts and cannot be disabled.
+            Compulsory Fingerprint Lock is permanently active for Admin, Secretary, Treasurer, and Committee Member accounts and cannot be disabled.
           </div>
         )}
 
@@ -489,14 +505,16 @@ export function SettingsPage({
                 }}
                 className={`flex items-center gap-3 p-3 rounded-2xl border text-left transition-all ${
                   active
-                    ? 'bg-primary-container/60 border-primary shadow-sm'
-                    : 'bg-surface-variant border-outline-variant hover:border-primary/60'
+                    ? 'bg-primary-tint border-primary shadow-sm'
+                    : 'bg-surface-variant border-outline-variant hover:border-primary'
                 }`}
               >
-                <span
-                  className="w-7 h-7 rounded-full flex-shrink-0 ring-2 ring-white/80 dark:ring-black/60 shadow-sm"
-                  style={{ backgroundColor: theme.swatchHex }}
-                />
+                <span className="w-8 h-8 rounded-xl bg-surface border border-outline-variant flex items-center justify-center flex-shrink-0 shadow-xs">
+                  <span
+                    className="w-4 h-4 rounded-[4px] rotate-45 shadow-sm ring-1 ring-black/20 dark:ring-white/30"
+                    style={{ backgroundColor: theme.swatchHex }}
+                  />
+                </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-bold text-on-surface truncate">{theme.name}</p>
                   <p className="text-[10px] text-on-surface-variant truncate">{theme.description}</p>
@@ -639,10 +657,15 @@ export function SettingsPage({
         </section>
       )}
 
-      {/* Flat Owner Email Management (Equal Committee Access) */}
+      {/* Flat Owner Email Management (Direct Committee Update, No OTP Required) */}
       {isPrivileged && (
         <section className="tactile-card rounded-2xl p-4 space-y-3">
-          <h3 className="text-sm font-bold text-on-surface">Flat Owner Receipt Emails</h3>
+          <div>
+            <h3 className="text-sm font-bold text-on-surface">Flat Owner Receipt Emails</h3>
+            <p className="text-[11px] text-on-surface-variant">
+              Add or remove resident receipt emails directly without requiring an OTP verification code.
+            </p>
+          </div>
           <div className="grid grid-cols-3 gap-2">
             <CustomSelect
               value={emailFlat}
@@ -658,32 +681,49 @@ export function SettingsPage({
               className="col-span-2 rounded-xl text-xs"
             />
           </div>
-          <p className="text-[11px] text-on-surface-variant">
-            Current: {(flats[emailFlat]?.emails || []).join(', ') || 'None'}
-          </p>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={emailOtp}
-              onChange={(e) => setEmailOtp(e.target.value)}
-              placeholder="OTP"
-              className="w-28 rounded-xl text-xs font-mono"
-            />
-            <button
-              type="button"
-              onClick={() => void handleAddFlatEmail()}
-              className="flex-1 py-2.5 rounded-xl bg-surface-variant border border-outline-variant text-on-surface text-xs font-bold"
-            >
-              Add Owner Email
-            </button>
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-semibold text-on-surface-variant">
+              Registered Emails for Flat {emailFlat}:
+            </p>
+            {(flats[emailFlat]?.emails || []).length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {(flats[emailFlat]?.emails || []).map((em) => (
+                  <span
+                    key={em}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-variant border border-outline-variant text-[11px] font-medium text-on-surface"
+                  >
+                    <span>{em}</span>
+                    <button
+                      type="button"
+                      onClick={() => void handleRemoveFlatEmail(em)}
+                      className="text-[10px] font-bold text-error-ink hover:opacity-80 px-1"
+                      aria-label={`Remove ${em}`}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[11px] text-on-surface-variant">None registered</p>
+            )}
           </div>
+          <button
+            type="button"
+            onClick={() => void handleAddFlatEmail()}
+            className="tactile-cta w-full py-2.5 rounded-xl text-xs font-bold"
+          >
+            Add Owner Email
+          </button>
         </section>
       )}
 
-      {/* Android Notifications (Non-Disableable) & OEM Compatibility */}
+      {/* Notifications (All Users) & Technical/Backend Controls (Admin Only) */}
       <section className="tactile-card rounded-2xl p-4 space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-on-surface">Notifications & Android Integrity</h3>
+          <h3 className="text-sm font-bold text-on-surface">
+            {isAdmin ? 'Notifications & System Telemetry' : 'Society Notifications'}
+          </h3>
           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-success-container text-[var(--md-sys-color-on-success-container)]">
             Required
           </span>
@@ -692,7 +732,7 @@ export function SettingsPage({
           Notifications remain permanently enabled for real-time society receipts, rate changes, shared reports, and complaint tracking.
         </p>
 
-        {secStatus && (
+        {isAdmin && secStatus && (
           <div className="text-[11px] space-y-1 text-on-surface-variant rounded-xl bg-surface-variant p-3 border border-outline-variant">
             <p>Device: <strong className="text-on-surface">{secStatus.manufacturer} {secStatus.model}</strong> (Android {secStatus.androidVersion})</p>
             <p>Screen Lock Enrolled: <strong className="text-on-surface">{secStatus.isDeviceSecure ? 'Yes' : 'Not Set'}</strong></p>
@@ -708,34 +748,36 @@ export function SettingsPage({
           Open Android Notification Settings
         </button>
 
-        <div className="pt-2 border-t border-outline-variant space-y-2">
-          <label className="block text-xs font-bold text-on-surface">
-            Backend Primary & Failover API Origins (HTTPS)
-          </label>
-          <input
-            type="url"
-            value={serverOrigin}
-            onChange={(e) => setServerOrigin(e.target.value)}
-            placeholder="Primary: https://shreejicomplexfinance.onrender.com"
-            className="w-full rounded-xl text-xs"
-          />
-          <div className="flex gap-2">
+        {isAdmin && (
+          <div className="pt-2 border-t border-outline-variant space-y-2">
+            <label className="block text-xs font-bold text-on-surface">
+              Backend Primary & Failover API Origins (HTTPS)
+            </label>
             <input
               type="url"
-              value={failoverOrigin}
-              onChange={(e) => setFailoverOrigin(e.target.value)}
-              placeholder="Failover Mirror HTTPS URL (Optional)"
-              className="flex-1 rounded-xl text-xs"
+              value={serverOrigin}
+              onChange={(e) => setServerOrigin(e.target.value)}
+              placeholder="Primary: https://shreejicomplexfinance.onrender.com"
+              className="w-full rounded-xl text-xs"
             />
-            <button
-              type="button"
-              onClick={handleSaveServerUrls}
-              className="px-4 py-2 rounded-xl tactile-cta text-xs font-bold"
-            >
-              Save
-            </button>
+            <div className="flex gap-2">
+              <input
+                type="url"
+                value={failoverOrigin}
+                onChange={(e) => setFailoverOrigin(e.target.value)}
+                placeholder="Failover Mirror HTTPS URL (Optional)"
+                className="flex-1 rounded-xl text-xs"
+              />
+              <button
+                type="button"
+                onClick={handleSaveServerUrls}
+                className="px-4 py-2 rounded-xl tactile-cta text-xs font-bold"
+              >
+                Save
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </section>
 
       {/* Legal, Help & Contact */}

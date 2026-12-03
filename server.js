@@ -201,12 +201,12 @@ async function notifyCommitteeRoles(title, message, eventType) {
 app.get("/api/health", async (_req, res) => {
   try {
     await query("SELECT 1");
-    return res.json({ status: "ok", database: "connected", version: "1.0.4" });
+    return res.json({ status: "ok", database: "connected", version: "1.0.5" });
   } catch (err) {
     return res.status(503).json({
       status: "degraded",
       database: pool ? "error" : "unconfigured",
-      version: "1.0.4",
+      version: "1.0.5",
     });
   }
 });
@@ -810,12 +810,12 @@ app.get("/api/upi/config", authenticateToken, async (_req, res) => {
     const rows = await query("SELECT key, value FROM settings");
     const cfg = {};
     rows.rows.forEach((r) => (cfg[r.key] = r.value));
-    const vpa = cfg.upiVpa || "shreejicomplex.dummy@okaxis";
-    const pn = cfg.upiPayeeName || "Shreeji Complex CHS";
-    const mc = cfg.upiMerchantCode || "0000";
+    const vpa = cfg.upiVpa || "9428900314m@pnb";
+    const pn = cfg.upiPayeeName || "SHRIJI COMPLEX FLAT OWNERS ASSOCIATION";
+    const mc = cfg.upiMerchantCode || "1520";
     const amount = Number(cfg.maintenanceAmount || 500);
-    const mode = cfg.upiQrMode || "DUMMY";
-    const note = cfg.upiQrNote || "Dummy Society QR configured";
+    const mode = cfg.upiQrMode || "VERIFIED";
+    const note = cfg.upiQrNote || "Official PNB Bank QR (9428900314m@pnb) verified for SHRIJI COMPLEX FLAT OWNERS ASSOCIATION.";
 
     return res.json({
       vpa,
@@ -824,7 +824,7 @@ app.get("/api/upi/config", authenticateToken, async (_req, res) => {
       monthlyAmount: amount,
       qrMode: mode,
       qrNote: note,
-      sampleUpiUri: `upi://pay?pa=${encodeURIComponent(vpa)}&pn=${encodeURIComponent(pn)}&mc=${encodeURIComponent(mc)}&am=${amount.toFixed(2)}&cu=INR`,
+      sampleUpiUri: `upi://pay?pa=${encodeURIComponent(vpa)}&pn=${encodeURIComponent(pn)}&mc=${encodeURIComponent(mc)}&am=${amount.toFixed(2)}&cu=INR&mode=02`,
     });
   } catch (err) {
     return res.status(500).json({ success: false, message: "Could not load UPI settings." });
@@ -856,8 +856,9 @@ app.post("/api/upi/initiate", authenticateToken, async (req, res) => {
 
     const unitAmount = Number(cfg.maintenanceAmount || 500);
     const totalAmount = Number((unitAmount * months.length).toFixed(2));
-    const vpa = cfg.upiVpa || "shreejicomplex.dummy@okaxis";
-    const payeeName = cfg.upiPayeeName || "Shreeji Complex CHS";
+    const vpa = cfg.upiVpa || "9428900314m@pnb";
+    const payeeName = cfg.upiPayeeName || "SHRIJI COMPLEX FLAT OWNERS ASSOCIATION";
+    const mc = cfg.upiMerchantCode || "1520";
     const txnRef = `SJC${Date.now()}${crypto.randomInt(100, 999)}`;
     const tn = `Flat ${flatNumber} Maint ${months.join(",")} ${year}`.slice(0, 50);
 
@@ -868,7 +869,7 @@ app.post("/api/upi/initiate", authenticateToken, async (req, res) => {
       [txnRef, flatNumber, req.user.username, year, JSON.stringify(months), totalAmount, upiAppPackage || null, upiAppName || null]
     );
 
-    const upiUri = `upi://pay?pa=${encodeURIComponent(vpa)}&pn=${encodeURIComponent(payeeName)}&tr=${encodeURIComponent(txnRef)}&tn=${encodeURIComponent(tn)}&am=${totalAmount.toFixed(2)}&cu=INR`;
+    const upiUri = `upi://pay?pa=${encodeURIComponent(vpa)}&pn=${encodeURIComponent(payeeName)}&mc=${encodeURIComponent(mc)}&tr=${encodeURIComponent(txnRef)}&tn=${encodeURIComponent(tn)}&am=${totalAmount.toFixed(2)}&cu=INR&mode=02`;
 
     return res.status(201).json({ success: true, attempt: inserted.rows[0], upiUri });
   } catch (err) {
@@ -1276,11 +1277,11 @@ app.get("/api/settings", authenticateToken, async (_req, res) => {
   rows.rows.forEach((r) => (out[r.key] = r.value));
   return res.json({
     maintenanceAmount: out.maintenanceAmount || "500",
-    upiVpa: out.upiVpa || "shreejicomplex.dummy@okaxis",
-    upiPayeeName: out.upiPayeeName || "Shreeji Complex CHS",
-    upiMerchantCode: out.upiMerchantCode || "0000",
-    upiQrMode: out.upiQrMode || "DUMMY",
-    upiQrNote: out.upiQrNote || "Dummy Society QR configured",
+    upiVpa: out.upiVpa || "9428900314m@pnb",
+    upiPayeeName: out.upiPayeeName || "SHRIJI COMPLEX FLAT OWNERS ASSOCIATION",
+    upiMerchantCode: out.upiMerchantCode || "1520",
+    upiQrMode: out.upiQrMode || "VERIFIED",
+    upiQrNote: out.upiQrNote || "Official PNB Bank QR verified for SHRIJI COMPLEX FLAT OWNERS ASSOCIATION.",
   });
 });
 
@@ -1359,22 +1360,32 @@ app.put("/api/settings", authenticateToken, requireCommitteeAccess, async (req, 
   return res.json({ success: true, message: "Society settings updated securely." });
 });
 
+// Direct Flat Owner Email management for Committee / Admin (OTP removed per society specification)
 app.post("/api/verify-email-otp", authenticateToken, requireCommitteeAccess, async (req, res) => {
-  const { otp, flatNumber, email, action } = req.body || {};
-  if (!otp || !flatNumber || !isValidEmail(email) || !["add", "remove"].includes(action)) {
-    return res.status(400).json({ success: false, message: "Valid flat number, email, action, and OTP required." });
-  }
+  const flatNumber = sanitizePlainText(req.body?.flatNumber || "", 10);
+  const email = sanitizePlainText(req.body?.email || "", 150).toLowerCase();
+  const action = req.body?.action;
 
-  const userRes = await query("SELECT email FROM users WHERE username = $1", [req.user.username]);
-  const verified = await verifyHashedOtp("settings", userRes.rows[0]?.email || "", String(otp));
-  if (!verified) return res.status(400).json({ success: false, message: "Invalid or expired OTP." });
+  if (!/^[1-6]0[1-4]$/.test(flatNumber) || !isValidEmail(email) || !["add", "remove"].includes(action)) {
+    return res.status(400).json({ success: false, message: "Valid flat number (101 to 604), email, and action required." });
+  }
 
   if (action === "add") {
-    await query("INSERT INTO flat_emails (flat_number, email) VALUES ($1, $2) ON CONFLICT DO NOTHING", [flatNumber, email.trim().toLowerCase()]);
+    await query("INSERT INTO flat_emails (flat_number, email) VALUES ($1, $2) ON CONFLICT DO NOTHING", [flatNumber, email]);
   } else {
-    await query("DELETE FROM flat_emails WHERE flat_number = $1 AND email = $2", [flatNumber, email.trim().toLowerCase()]);
+    await query("DELETE FROM flat_emails WHERE flat_number = $1 AND LOWER(email) = $2", [flatNumber, email]);
   }
-  return res.json({ success: true, message: "Resident email updated." });
+
+  await recordAuditLog({
+    actorUsername: req.user.username,
+    actorRole: req.user.role,
+    action: action === "add" ? "ADD_FLAT_EMAIL" : "REMOVE_FLAT_EMAIL",
+    targetEntity: `flat:${flatNumber}`,
+    metadata: { email },
+    ipAddress: req.ip,
+  });
+
+  return res.json({ success: true, message: action === "add" ? "Resident receipt email added." : "Resident receipt email removed." });
 });
 
 app.get("*", (_req, res) => {

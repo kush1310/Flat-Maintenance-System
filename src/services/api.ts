@@ -535,7 +535,6 @@ export async function updateSocietySettings(payload: {
 }
 
 export async function updateFlatEmailWithOtp(payload: {
-  otp: string;
   flatNumber: string;
   email: string;
   action: 'add' | 'remove';

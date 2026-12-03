@@ -113,11 +113,11 @@ async function initDB() {
     };
 
     const assignedEmailMap = {
-      "101": ["shreeji4@gmail.com"],
-      "202": ["shreeji1@gmail.com"],
+      "101": ["linuxuser.sys@gmail.com"],
+      "202": ["kush.work1310@gmail.com"],
       "303": ["kushshah.ce@gmail.com"],
-      "401": ["shreeji2@gmail.com"],
-      "503": ["shreeji3@gmail.com"],
+      "401": ["s22cp38@gmail.com"],
+      "503": ["try.gpt1310@gmail.com"],
     };
 
     const years = [2023, 2024, 2025, 2026, 2027, 2028];
@@ -164,11 +164,11 @@ async function initDB() {
 
     const defaultSettings = [
       ["maintenanceAmount", "500"],
-      ["upiVpa", "shreejicomplex.dummy@okaxis"],
-      ["upiPayeeName", "Shreeji Complex CHS"],
-      ["upiMerchantCode", "0000"],
-      ["upiQrMode", "DUMMY"],
-      ["upiQrNote", "Dummy society UPI QR active for testing. Committee can update official bank QR in Settings."],
+      ["upiVpa", "9428900314m@pnb"],
+      ["upiPayeeName", "SHRIJI COMPLEX FLAT OWNERS ASSOCIATION"],
+      ["upiMerchantCode", "1520"],
+      ["upiQrMode", "VERIFIED"],
+      ["upiQrNote", "Official PNB Bank QR (9428900314m@pnb) verified for SHRIJI COMPLEX FLAT OWNERS ASSOCIATION."],
     ];
     for (const [key, val] of defaultSettings) {
       await client.query(
@@ -178,22 +178,19 @@ async function initDB() {
     }
 
     const seedMarker = await client.query(
-      "SELECT value FROM settings WHERE key = 'seed_v2_accounts_applied' LIMIT 1"
+      "SELECT value FROM settings WHERE key = 'seed_v3_accounts_qr_applied' LIMIT 1"
     );
     if (seedMarker.rowCount === 0 || seedMarker.rows[0].value !== "true") {
       await client.query("BEGIN");
       try {
-        // Remove previously seeded placeholder @example.com emails and dummy owner names
-        await client.query("DELETE FROM flat_emails WHERE email LIKE '%@example.com'");
-        await client.query("DELETE FROM flat_emails WHERE flat_number = '101' AND email = 's22cp38@gmail.com'");
-        await client.query("DELETE FROM flat_emails WHERE flat_number = '303' AND email = 'kushshah900@gmail.com'");
+        await client.query("DELETE FROM flat_emails WHERE email LIKE '%@example.com' OR email IN ('shreeji1@gmail.com', 'shreeji2@gmail.com', 'shreeji3@gmail.com', 'shreeji4@gmail.com', 's22cp38@gmail.com', 'kushshah900@gmail.com')");
 
         for (const [flatNum, profile] of Object.entries(flatProfiles)) {
           await client.query(
             `UPDATE flats
              SET owner_name = CASE WHEN owner_name LIKE 'Owner Flat %' OR owner_name = 'Flat Owner' THEN $2 ELSE owner_name END,
                  owner_phone = CASE WHEN owner_phone = '' THEN $3 ELSE owner_phone END,
-                 status = CASE WHEN flat_number = $1 AND owner_name LIKE 'Owner Flat %' THEN $4 ELSE status END
+                 status = CASE WHEN owner_name LIKE 'Owner Flat %' THEN $4 ELSE status END
              WHERE flat_number = $1`,
             [flatNum, profile.ownerName, profile.ownerPhone, profile.status]
           );
@@ -205,9 +202,15 @@ async function initDB() {
           }
         }
 
-        // Reassign any legacy secretary/admin email collision cleanly before upserting required accounts
+        // Remove legacy seeded accounts cleanly before inserting updated production emails/roles
         await client.query(
-          "DELETE FROM users WHERE username IN ('admin', 'secretary', 'treasurer', 'committee_member', 'resident_101') OR LOWER(email) IN ('kushshah.ce@gmail.com', 'shreeji1@gmail.com', 'shreeji2@gmail.com', 'shreeji3@gmail.com', 'shreeji4@gmail.com')"
+          `DELETE FROM users
+           WHERE username IN ('admin', 'secretary', 'treasurer', 'committee_member', 'resident_101')
+              OR LOWER(email) IN (
+                'kushshah.ce@gmail.com',
+                'shreeji1@gmail.com', 'shreeji2@gmail.com', 'shreeji3@gmail.com', 'shreeji4@gmail.com',
+                'kush.work1310@gmail.com', 's22cp38@gmail.com', 'try.gpt1310@gmail.com', 'linuxuser.sys@gmail.com'
+              )`
         );
 
         const initialAccounts = [
@@ -222,7 +225,7 @@ async function initDB() {
           },
           {
             username: "secretary",
-            email: "shreeji1@gmail.com",
+            email: "kush.work1310@gmail.com",
             password: process.env.SECRETARY_INITIAL_PASSWORD || "CyberKush",
             fullName: `${flatProfiles["202"].ownerName} (Secretary)`,
             role: "secretary",
@@ -231,7 +234,7 @@ async function initDB() {
           },
           {
             username: "treasurer",
-            email: "shreeji2@gmail.com",
+            email: "s22cp38@gmail.com",
             password: process.env.TREASURER_INITIAL_PASSWORD || "CyberKush",
             fullName: `${flatProfiles["401"].ownerName} (Treasurer)`,
             role: "treasurer",
@@ -240,7 +243,7 @@ async function initDB() {
           },
           {
             username: "committee_member",
-            email: "shreeji3@gmail.com",
+            email: "try.gpt1310@gmail.com",
             password: process.env.COMMITTEE_INITIAL_PASSWORD || "CyberKush",
             fullName: `${flatProfiles["503"].ownerName} (Committee)`,
             role: "committee_member",
@@ -249,7 +252,7 @@ async function initDB() {
           },
           {
             username: "resident_101",
-            email: "shreeji4@gmail.com",
+            email: "linuxuser.sys@gmail.com",
             password: process.env.RESIDENT101_INITIAL_PASSWORD || "CyberKush",
             fullName: flatProfiles["101"].ownerName,
             role: "resident",
@@ -267,8 +270,16 @@ async function initDB() {
           );
         }
 
+        // Apply Official PNB Merchant QR configuration to settings
+        for (const [key, val] of defaultSettings) {
+          await client.query(
+            "INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()",
+            [key, val]
+          );
+        }
+
         await client.query(
-          `INSERT INTO settings (key, value) VALUES ('seed_v2_accounts_applied', 'true')
+          `INSERT INTO settings (key, value) VALUES ('seed_v3_accounts_qr_applied', 'true')
            ON CONFLICT (key) DO UPDATE SET value = 'true', updated_at = NOW()`
         );
         await client.query("COMMIT");

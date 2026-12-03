@@ -17,7 +17,7 @@ declare global {
   }
 }
 
-const FONT_PREFS_STORAGE_KEY = 'solvance_font_prefs_v2';
+const FONT_PREFS_STORAGE_KEY = 'solvance_font_prefs_v3';
 
 export interface UiThemeDefinition {
   readonly id: FontCustomization['uiTheme'];
@@ -52,9 +52,39 @@ export interface UiThemeDefinition {
 
 export const UI_COLOR_THEMES: ReadonlyArray<UiThemeDefinition> = [
   {
+    id: 'monochrome_bw',
+    name: 'Original Apple B&W (Default)',
+    description: 'Crisp pure black & white Apple surfaces with vivid status badges',
+    swatchHex: '#111111',
+    light: {
+      primary: '#111111',
+      onPrimary: '#ffffff',
+      primaryContainer: '#e5e5ea',
+      onPrimaryContainer: '#09090b',
+      secondary: '#059669',
+      secondaryContainer: '#d1fae5',
+      onSecondaryContainer: '#064e3b',
+      tealDepth: '#111111',
+      cyanLight: '#3f3f46',
+      defaultHeading: '#09090b',
+    },
+    dark: {
+      primary: '#ffffff',
+      onPrimary: '#000000',
+      primaryContainer: '#222226',
+      onPrimaryContainer: '#ffffff',
+      secondary: '#16a34a',
+      secondaryContainer: '#052e16',
+      onSecondaryContainer: '#86efac',
+      tealDepth: '#e5e5e5',
+      cyanLight: '#d4d4d8',
+      defaultHeading: '#ffffff',
+    },
+  },
+  {
     id: 'ocean_teal',
-    name: 'Cyan Harbor (Default)',
-    description: 'Signature Shreeji Complex bright teal & cyan palette',
+    name: 'Cyan Harbor Teal',
+    description: 'Bright Shreeji Complex teal & crisp cyan highlights',
     swatchHex: '#0891b2',
     light: {
       primary: '#0891b2',
@@ -142,36 +172,6 @@ export const UI_COLOR_THEMES: ReadonlyArray<UiThemeDefinition> = [
     },
   },
   {
-    id: 'indigo_violet',
-    name: 'Royal Violet Indigo',
-    description: 'High-contrast vibrant indigo & luminous lavender accent',
-    swatchHex: '#7c3aed',
-    light: {
-      primary: '#7c3aed',
-      onPrimary: '#ffffff',
-      primaryContainer: '#ede9fe',
-      onPrimaryContainer: '#4c1d95',
-      secondary: '#6366f1',
-      secondaryContainer: '#e0e7ff',
-      onSecondaryContainer: '#3730a3',
-      tealDepth: '#6d28d9',
-      cyanLight: '#a78bfa',
-      defaultHeading: '#5b21b6',
-    },
-    dark: {
-      primary: '#a78bfa',
-      onPrimary: '#1e1b4b',
-      primaryContainer: '#2e1065',
-      onPrimaryContainer: '#ddd6fe',
-      secondary: '#818cf8',
-      secondaryContainer: '#312e81',
-      onSecondaryContainer: '#e0e7ff',
-      tealDepth: '#8b5cf6',
-      cyanLight: '#c4b5fd',
-      defaultHeading: '#a78bfa',
-    },
-  },
-  {
     id: 'amber_sunset',
     name: 'Warm Sunset Amber',
     description: 'Vibrant warm gold & tangerine energy accents',
@@ -208,7 +208,7 @@ export const DEFAULT_FONT_CUSTOMIZATION: FontCustomization = {
   scale: 'standard',
   weight: '500',
   color: 'monochrome',
-  uiTheme: 'ocean_teal',
+  uiTheme: 'monochrome_bw',
 };
 
 const FONT_FAMILY_MAP: Record<FontCustomization['family'], string> = {
@@ -244,7 +244,7 @@ export function loadFontCustomization(): FontCustomization {
     const parsed = JSON.parse(raw) as Partial<FontCustomization>;
     const validTheme = UI_COLOR_THEMES.some((t) => t.id === parsed.uiTheme)
       ? parsed.uiTheme!
-      : 'ocean_teal';
+      : 'monochrome_bw';
     return {
       family: parsed.family && parsed.family in FONT_FAMILY_MAP ? parsed.family : 'apple',
       scale: parsed.scale && parsed.scale in FONT_SCALE_MAP ? parsed.scale : 'standard',
@@ -483,7 +483,7 @@ export function CustomSelect({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="w-full flex items-center justify-between gap-2 rounded-xl border border-outline bg-surface text-on-surface px-3.5 py-2.5 text-sm font-medium text-left hover:border-on-surface/50 transition-colors"
+        className="w-full flex items-center justify-between gap-2 rounded-xl border border-outline bg-surface text-on-surface px-3.5 py-2.5 text-sm font-medium text-left hover:border-primary transition-colors"
         aria-haspopup="listbox"
         aria-expanded={open}
       >
