@@ -1,22 +1,12 @@
 /**
- * Navigation Chrome — Responsive TopAppBar & Glassmorphic Material 3 BottomNavbar
+ * Navigation Chrome — Minimalist Apple TopAppBar & Smooth Active-Only Bottom Navigation
+ * Uses strict monochrome Material icons (#000000 in Light / #FFFFFF in OLED Dark) with
+ * zero animated icons, highlighting only the active navigation destination.
  */
 
-import React from 'react';
 import { motion } from 'motion/react';
-import {
-  Bell,
-  Building2,
-  FileText,
-  Home,
-  MessageSquareWarning,
-  Moon,
-  Settings,
-  Sun,
-  Wallet,
-} from 'lucide-react';
 import type { AuthUser, NavTab } from '@/types';
-import { ShreejiLogo } from '@/components/common/BrandAndMotion';
+import { MaterialIcon, type MaterialIconName } from '@/components/common/AppleUI';
 
 export function TopAppBar({
   user,
@@ -34,40 +24,37 @@ export function TopAppBar({
   const roleLabel = user.role.replace('_', ' ').toUpperCase();
 
   return (
-    <header className="sticky top-0 z-30 glass-surface-strong pt-safe border-b border-outline-variant/60">
+    <header className="sticky top-0 z-30 bg-surface/95 pt-safe border-b border-outline-variant transition-colors duration-200">
       <div className="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <ShreejiLogo size={34} />
-          <div className="min-w-0">
-            <h1 className="text-sm sm:text-base font-extrabold text-on-surface truncate leading-tight">
-              Solvance
-            </h1>
-            <p className="text-2xs font-semibold text-primary truncate">
-              Shreeji Complex • {roleLabel}
-              {user.flatNumber ? ` • Flat ${user.flatNumber}` : ''}
-            </p>
-          </div>
+        <div className="min-w-0">
+          <h1 className="baron-editorial-title text-xl font-semibold text-on-surface truncate leading-none">
+            Solvance
+          </h1>
+          <p className="text-[11px] font-medium text-on-surface-variant truncate mt-0.5">
+            Shreeji Complex • {roleLabel}
+            {user.flatNumber ? ` • Flat ${user.flatNumber}` : ''}
+          </p>
         </div>
 
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={onToggleDark}
-            className="touch-target flex items-center justify-center rounded-2xl hover:bg-surface-variant text-on-surface-variant transition-colors"
+            className="touch-target flex items-center justify-center rounded-xl hover:bg-surface-variant text-on-surface transition-colors"
             aria-label="Toggle Light or Dark Theme"
           >
-            {darkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+            <MaterialIcon name={darkMode ? 'sun' : 'moon'} className="w-5 h-5" />
           </button>
 
           <button
             type="button"
             onClick={onOpenNotifications}
-            className="relative touch-target flex items-center justify-center rounded-2xl hover:bg-surface-variant text-on-surface-variant transition-colors"
+            className="relative touch-target flex items-center justify-center rounded-xl hover:bg-surface-variant text-on-surface transition-colors"
             aria-label="Open Notifications"
           >
-            <Bell className="w-5 h-5" />
+            <MaterialIcon name="notifications" className="w-5 h-5" />
             {unreadCount > 0 && (
-              <span className="absolute top-2 right-2 min-w-[16px] h-4 px-1 rounded-full bg-error text-white text-[10px] font-bold flex items-center justify-center">
+              <span className="absolute top-2 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-error text-white text-[10px] font-bold flex items-center justify-center">
                 {unreadCount > 9 ? '9+' : unreadCount}
               </span>
             )}
@@ -87,21 +74,21 @@ export function BottomNavbar({
   readonly onTabChange: (tab: NavTab) => void;
   readonly isPrivileged: boolean;
 }) {
-  const items: Array<{ tab: NavTab; label: string; Icon: React.ComponentType<{ className?: string }> }> = isPrivileged
+  const items: Array<{ tab: NavTab; label: string; icon: MaterialIconName }> = isPrivileged
     ? [
-        { tab: 'home', label: 'Home', Icon: Home },
-        { tab: 'maintenance', label: 'Flats', Icon: Building2 },
-        { tab: 'budget', label: 'Budget', Icon: Wallet },
-        { tab: 'reports', label: 'Reports', Icon: FileText },
-        { tab: 'complaints', label: 'Desk', Icon: MessageSquareWarning },
-        { tab: 'settings', label: 'Settings', Icon: Settings },
+        { tab: 'home', label: 'Home', icon: 'home' },
+        { tab: 'maintenance', label: 'Flats', icon: 'flats' },
+        { tab: 'budget', label: 'Budget', icon: 'budget' },
+        { tab: 'reports', label: 'Reports', icon: 'reports' },
+        { tab: 'complaints', label: 'Desk', icon: 'complaints' },
+        { tab: 'settings', label: 'Settings', icon: 'settings' },
       ]
     : [
-        { tab: 'home', label: 'Home', Icon: Home },
-        { tab: 'maintenance', label: 'Pay', Icon: Building2 },
-        { tab: 'reports', label: 'Reports', Icon: FileText },
-        { tab: 'complaints', label: 'Issues', Icon: MessageSquareWarning },
-        { tab: 'settings', label: 'Settings', Icon: Settings },
+        { tab: 'home', label: 'Home', icon: 'home' },
+        { tab: 'maintenance', label: 'Pay', icon: 'flats' },
+        { tab: 'reports', label: 'Reports', icon: 'reports' },
+        { tab: 'complaints', label: 'Issues', icon: 'complaints' },
+        { tab: 'settings', label: 'Settings', icon: 'settings' },
       ];
 
   return (
@@ -109,36 +96,44 @@ export function BottomNavbar({
       aria-label="Primary Navigation"
       className="fixed bottom-0 inset-x-0 z-30 px-2 pb-safe pointer-events-none"
     >
-      <div className="max-w-2xl mx-auto mb-2 glass-surface-strong rounded-3xl px-1.5 py-1.5 flex items-center justify-around pointer-events-auto shadow-xl">
-        {items.map(({ tab, label, Icon }) => {
+      <div className="max-w-2xl mx-auto mb-2 bg-surface border border-outline-variant rounded-2xl px-1.5 py-1.5 flex items-center justify-around pointer-events-auto shadow-lg transition-colors duration-200">
+        {items.map(({ tab, label, icon }) => {
           const active = activeTab === tab;
           return (
             <button
               key={tab}
               type="button"
               onClick={() => onTabChange(tab)}
-              className="relative flex-1 min-h-[50px] flex flex-col items-center justify-center gap-0.5 rounded-2xl transition-colors"
+              className="relative flex-1 min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-all duration-150"
               aria-current={active ? 'page' : undefined}
             >
               {active && (
                 <motion.div
                   layoutId="nav-active-pill"
-                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  className="absolute inset-0 rounded-2xl bg-primary-container/80"
+                  transition={{ type: 'spring', stiffness: 480, damping: 36 }}
+                  className="absolute inset-0 rounded-xl bg-primary-container border border-outline/40"
                 />
               )}
-              <Icon
-                className={`relative z-10 w-5 h-5 ${
-                  active ? 'text-on-primary-container' : 'text-on-surface-variant'
+              <MaterialIcon
+                name={icon}
+                className={`relative z-10 w-5 h-5 transition-opacity duration-150 ${
+                  active ? 'text-on-surface opacity-100' : 'text-on-surface-variant opacity-55'
                 }`}
               />
-              <span
-                className={`relative z-10 text-[10px] font-bold tracking-tight ${
-                  active ? 'text-on-primary-container' : 'text-on-surface-variant'
-                }`}
-              >
-                {label}
-              </span>
+              {active ? (
+                <motion.span
+                  initial={{ opacity: 0, y: 2 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.14 }}
+                  className="relative z-10 text-[10px] font-bold text-on-surface tracking-tight"
+                >
+                  {label}
+                </motion.span>
+              ) : (
+                <span className="relative z-10 text-[9px] font-medium text-on-surface-variant opacity-55 tracking-tight">
+                  {label}
+                </span>
+              )}
             </button>
           );
         })}

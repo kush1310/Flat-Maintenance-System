@@ -41,6 +41,7 @@ interface ShreejiBridgePluginInterface {
   }): Promise<{ saved: boolean; location: string; fileName: string }>;
   checkNotificationPermission(): Promise<{ granted: boolean }>;
   requestNotificationPermission(): Promise<{ granted: boolean }>;
+  openAppNotificationSettings(): Promise<{ opened: boolean }>;
   showLocalNotification(args: { id?: number; title: string; body: string }): Promise<{ shown: boolean }>;
   openAutostartSettings(): Promise<{ opened: boolean }>;
   setScreenSecure(args: { enabled: boolean }): Promise<{ enabled: boolean }>;
@@ -190,6 +191,13 @@ export async function requestNotificationPermissionNative(): Promise<boolean> {
   if (!bridge) return true;
   const res = await bridge.requestNotificationPermission();
   return res.granted;
+}
+
+export async function openAppNotificationSettingsNative(): Promise<boolean> {
+  const bridge = getBridge();
+  if (!bridge) return false;
+  const res = await bridge.openAppNotificationSettings();
+  return res.opened;
 }
 
 export async function fireAndroidNotification(title: string, body: string): Promise<void> {

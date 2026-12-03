@@ -59,7 +59,7 @@ class MainActivity : BridgeActivity() {
 
     fun applyScreenSecureFlag() {
         val secureEnabled = getSharedPreferences("shreeji_prefs", MODE_PRIVATE)
-            .getBoolean("screen_secure_enabled", true)
+            .getBoolean("screen_secure_enabled", false)
 
         runOnUiThread {
             if (secureEnabled) {

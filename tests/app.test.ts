@@ -1,13 +1,58 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import { createRequire } from 'module';
-import { buildProfitLossPdf, buildPendingMaintenancePdf } from '../src/services/pdfGenerator';
-import { getSandboxPersona, getSandboxState } from '../src/services/sandboxStore';
+import {
+  buildAnnualStatementPdf,
+  buildMonthlyFifthToFifthPdf,
+  buildPendingMaintenancePdf,
+  buildProfitLossPdf,
+  filterTransactionsByYearlyMode,
+  getFifthToFifthCycles,
+} from '../src/services/pdfGenerator';
+import {
+  forgotSendOtp,
+  markAllNotificationsRead,
+  setActiveAppMode,
+  updateFlatDetails,
+} from '../src/services/api';
+import { getSandboxPersona, getSandboxState, resetSandboxState } from '../src/services/sandboxStore';
 
 const require = createRequire(import.meta.url);
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
-describe('Shreeji Complex Core Auth, Sandbox & PDF Generation', () => {
+beforeAll(() => {
+  const store = new Map<string, string>();
+  (globalThis as unknown as { localStorage: Storage }).localStorage = {
+    get length() {
+      return store.size;
+    },
+    clear: () => store.clear(),
+    getItem: (k: string) => store.get(k) ?? null,
+    key: (i: number) => Array.from(store.keys())[i] ?? null,
+    removeItem: (k: string) => {
+      store.delete(k);
+    },
+    setItem: (k: string, v: string) => {
+      store.set(k, v);
+    },
+  };
+  (globalThis as unknown as { sessionStorage: Storage }).sessionStorage = {
+    get length() {
+      return store.size;
+    },
+    clear: () => store.clear(),
+    getItem: (k: string) => store.get(k) ?? null,
+    key: (i: number) => Array.from(store.keys())[i] ?? null,
+    removeItem: (k: string) => {
+      store.delete(k);
+    },
+    setItem: (k: string, v: string) => {
+      store.set(k, v);
+    },
+  };
+});
+
+describe('Solvance Core Auth, Sandbox, Notifications & B&W PDF Generation', () => {
   it('verifies bcrypt hashing cost >= 12 and JWT validation', () => {
     const pwd = 'Shreeji@TestPassword1';
     const hash = bcrypt.hashSync(pwd, 12);
@@ -28,22 +73,76 @@ describe('Shreeji Complex Core Auth, Sandbox & PDF Generation', () => {
     expect(getSandboxPersona('resident').biometricMandatory).toBe(false);
   });
 
-  it('seeds all 24 flats across 6 floors with dummy society UPI QR config', () => {
+  it('seeds all 24 flats with owner details, dummy UPI QR, and auto monthly cycle report', () => {
+    resetSandboxState();
     const state = getSandboxState();
     expect(Object.keys(state.flats).length).toBe(24);
+    expect(state.flats['303'].ownerName).toBe('Kush Shah');
     expect(state.upiConfig.qrMode).toBe('DUMMY');
     expect(state.upiConfig.monthlyAmount).toBe(500);
     expect(state.upiConfig.sampleUpiUri).toContain('upi://pay?');
+    expect(state.reports.some((r) => r.report_type === 'monthly_cycle')).toBe(true);
   });
 
-  it('generates non-empty base64 PDFs for Pending Maintenance and P/L reports', () => {
+  it('generates monochrome 5th-to-5th monthly and dual Indian/English yearly PDFs', () => {
     const state = getSandboxState();
     const pendingPdf = buildPendingMaintenancePdf(state.flats, 2026, 500);
     expect(pendingPdf.fileName).toBe('pending_maintenance_2026.pdf');
     expect(pendingPdf.base64.length).toBeGreaterThan(200);
 
-    const plPdf = buildProfitLossPdf(state.budget.history, '2026');
-    expect(plPdf.fileName).toBe('profit_loss_2026.pdf');
+    const cycles = getFifthToFifthCycles(new Date('2026-12-03T10:00:00Z'), 3);
+    expect(cycles[0].startIso).toBe('2026-11-05');
+    expect(cycles[0].endIso).toBe('2026-12-05');
+
+    const monthlyPdf = buildMonthlyFifthToFifthPdf(state.budget.history, cycles[0]);
+    expect(monthlyPdf.reportType).toBe('monthly_cycle');
+    expect(monthlyPdf.fileName).toBe('monthly_cycle_2026-11-05_to_2026-12-05.pdf');
+    expect(monthlyPdf.base64.length).toBeGreaterThan(200);
+
+    const plPdf = buildProfitLossPdf(state.budget.history, '2026', 'english_calendar');
+    expect(plPdf.fileName).toBe('profit_loss_CY_2026.pdf');
     expect(plPdf.base64.length).toBeGreaterThan(200);
+
+    const indianAnnual = buildAnnualStatementPdf(state.budget.history, '2026-2027', 'indian_fy');
+    expect(indianAnnual.reportType).toBe('annual_statement');
+    expect(indianAnnual.fileName).toBe('annual_statement_FY_2026_2027.pdf');
+
+    const englishAnnual = buildAnnualStatementPdf(state.budget.history, '2026', 'english_calendar');
+    expect(englishAnnual.reportType).toBe('english_year_statement');
+    expect(englishAnnual.fileName).toBe('annual_statement_CY_2026.pdf');
+
+    const filteredFy = filterTransactionsByYearlyMode(state.budget.history, '2026-2027', 'indian_fy');
+    expect(filteredFy.periodLabel).toContain('Apr–Mar');
+  });
+
+  it('validates Forgot Password flat-to-email linkage strictly', async () => {
+    setActiveAppMode('sandbox');
+    resetSandboxState();
+
+    await expect(forgotSendOtp('101', 'wrong@example.com')).rejects.toThrow(
+      'Please enter the correct email address. This email address is not linked with the selected flat number.'
+    );
+
+    const okRes = await forgotSendOtp('101', 's22cp38@gmail.com');
+    expect(okRes.simulated).toBe(true);
+  });
+
+  it('supports committee flat detail updates and mark-all notifications read dynamically', async () => {
+    setActiveAppMode('sandbox');
+    resetSandboxState();
+
+    await updateFlatDetails('202', {
+      ownerName: 'Rohan Mehta',
+      ownerPhone: '+91 9900112233',
+      status: 'Rented',
+      emails: ['rohan@example.com'],
+    });
+    const flat = getSandboxState().flats['202'];
+    expect(flat.ownerName).toBe('Rohan Mehta');
+    expect(flat.status).toBe('Rented');
+    expect(flat.emails).toEqual(['rohan@example.com']);
+
+    await markAllNotificationsRead();
+    expect(getSandboxState().notifications.every((n) => n.is_read)).toBe(true);
   });
 });

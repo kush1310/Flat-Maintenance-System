@@ -36,7 +36,49 @@ import { getSandboxPersona, getSandboxState } from './sandboxStore';
 
 const DEFAULT_NATIVE_SERVER = 'https://shreejicomplexfinance.onrender.com';
 const SERVER_URL_STORAGE_KEY = 'shreeji_server_url_v1';
+const FAILOVER_URL_STORAGE_KEY = 'shreeji_failover_url_v1';
 const MODE_STORAGE_KEY = 'shreeji_auth_mode_v1';
+
+const authCooldownBuckets = new Map<string, number[]>();
+
+/**
+ * Enforces a client-side request window on auth endpoints to pair with
+ * server-side rate limiting and prevent rapid accidental double submits.
+ */
+function enforceClientAuthWindow(bucket: string, limit: number, windowMs: number): void {
+  const now = Date.now();
+  const recent = (authCooldownBuckets.get(bucket) || []).filter((ts) => now - ts < windowMs);
+  if (recent.length >= limit) {
+    throw new Error('Too many consecutive attempts. Please wait a few seconds before trying again.');
+  }
+  recent.push(now);
+  authCooldownBuckets.set(bucket, recent);
+}
+
+export function getFailoverServerOrigin(): string {
+  if (!isNativeAndroid()) return '';
+  try {
+    const saved = localStorage.getItem(FAILOVER_URL_STORAGE_KEY);
+    if (saved && /^https:\/\/[a-zA-Z0-9.-]+(:\d+)?$/.test(saved.trim())) {
+      return saved.trim();
+    }
+  } catch {
+    /* ignore */
+  }
+  return '';
+}
+
+export function setFailoverServerOrigin(url: string): void {
+  const cleaned = url.trim().replace(/\/+$/, '');
+  if (!cleaned) {
+    localStorage.removeItem(FAILOVER_URL_STORAGE_KEY);
+    return;
+  }
+  if (!/^https:\/\/[a-zA-Z0-9.-]+(:\d+)?$/.test(cleaned)) {
+    throw new Error('Failover URL must begin with https:// and contain a valid host.');
+  }
+  localStorage.setItem(FAILOVER_URL_STORAGE_KEY, cleaned);
+}
 
 export type AppMode = 'live' | 'sandbox';
 
@@ -75,8 +117,8 @@ export function setActiveAppMode(mode: AppMode): void {
   localStorage.setItem(MODE_STORAGE_KEY, mode);
 }
 
-async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const base = `${getConfiguredServerOrigin()}/api`;
+async function executeFetchWithOrigin<T>(origin: string, path: string, init: RequestInit): Promise<T> {
+  const base = `${origin}/api`;
   const token = await getSecureToken('jwt');
   const headers = new Headers(init.headers || {});
 
@@ -87,19 +129,47 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const response = await fetch(`${base}${path}`, {
-    ...init,
-    headers,
-    credentials: isNativeAndroid() ? 'omit' : 'include',
-  });
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), 14000) : null;
 
-  const isJson = response.headers.get('content-type')?.includes('application/json');
-  const data = isJson ? await response.json() : null;
+  try {
+    const response = await fetch(`${base}${path}`, {
+      ...init,
+      headers,
+      signal: controller?.signal,
+      credentials: isNativeAndroid() ? 'omit' : 'include',
+    });
 
-  if (!response.ok) {
-    throw new Error(data?.message || `Server returned status ${response.status}`);
+    const isJson = response.headers.get('content-type')?.includes('application/json');
+    const data = isJson ? await response.json() : null;
+
+    if (!response.ok) {
+      const err = new Error(data?.message || `Server returned status ${response.status}`) as Error & {
+        status?: number;
+      };
+      err.status = response.status;
+      throw err;
+    }
+    return data as T;
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
   }
-  return data as T;
+}
+
+async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const primaryOrigin = getConfiguredServerOrigin();
+  const failoverOrigin = getFailoverServerOrigin();
+
+  try {
+    return await executeFetchWithOrigin<T>(primaryOrigin, path, init);
+  } catch (err) {
+    const status = (err as { status?: number })?.status;
+    const isTransientFailure = !status || status === 502 || status === 503 || status === 504;
+    if (failoverOrigin && failoverOrigin !== primaryOrigin && isTransientFailure) {
+      return await executeFetchWithOrigin<T>(failoverOrigin, path, init);
+    }
+    throw err;
+  }
 }
 
 /* ============================================================================
@@ -107,6 +177,7 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
    ============================================================================ */
 
 export async function loginSendOtp(username: string, password: string): Promise<{ maskedEmail?: string }> {
+  enforceClientAuthWindow('login_otp', 5, 60000);
   setActiveAppMode('live');
   return apiFetch('/auth/login-send-otp', {
     method: 'POST',
@@ -145,6 +216,7 @@ export async function registerSendOtp(payload: {
   phone?: string;
   password: string;
 }): Promise<void> {
+  enforceClientAuthWindow('register_otp', 4, 60000);
   await apiFetch('/auth/register-send-otp', {
     method: 'POST',
     body: JSON.stringify(payload),
@@ -169,17 +241,58 @@ export async function registerVerifyOtp(payload: {
   return res.user;
 }
 
-export async function forgotSendOtp(email: string): Promise<void> {
+export async function forgotSendOtp(
+  flatNumber: string,
+  email: string
+): Promise<{ simulated?: boolean; maskedEmail?: string }> {
+  enforceClientAuthWindow('forgot_otp', 4, 60000);
+  const cleanFlat = flatNumber.trim();
+  const cleanEmail = email.trim().toLowerCase();
+
+  if (getActiveAppMode() === 'sandbox') {
+    const flat = getSandboxState().flats[cleanFlat];
+    const linked = (flat?.emails || []).map((item) => item.trim().toLowerCase());
+    if (!flat || !linked.includes(cleanEmail)) {
+      throw new Error(
+        'Please enter the correct email address. This email address is not linked with the selected flat number.'
+      );
+    }
+    return { simulated: true, maskedEmail: cleanEmail };
+  }
+
   await apiFetch('/forgot-send-otp', {
     method: 'POST',
-    body: JSON.stringify({ email }),
+    body: JSON.stringify({ flatNumber: cleanFlat, email: cleanEmail }),
   });
+  return { simulated: false, maskedEmail: cleanEmail };
 }
 
-export async function forgotVerifyReset(email: string, otp: string, newPassword: string): Promise<void> {
+export async function forgotVerifyReset(
+  flatNumber: string,
+  email: string,
+  otp: string,
+  newPassword: string
+): Promise<void> {
+  const cleanFlat = flatNumber.trim();
+  const cleanEmail = email.trim().toLowerCase();
+
+  if (getActiveAppMode() === 'sandbox') {
+    const flat = getSandboxState().flats[cleanFlat];
+    const linked = (flat?.emails || []).map((item) => item.trim().toLowerCase());
+    if (!flat || !linked.includes(cleanEmail)) {
+      throw new Error(
+        'Please enter the correct email address. This email address is not linked with the selected flat number.'
+      );
+    }
+    if (!/^\d{6}$/.test(otp.trim())) {
+      throw new Error('Please enter the 6-digit OTP code (use 123456 in Offline Preview).');
+    }
+    return;
+  }
+
   await apiFetch('/forgot-verify-otp', {
     method: 'POST',
-    body: JSON.stringify({ email, otp, newPassword }),
+    body: JSON.stringify({ flatNumber: cleanFlat, email: cleanEmail, otp, newPassword }),
   });
 }
 
@@ -242,18 +355,40 @@ export async function fetchFlats(currentUser: AuthUser): Promise<Record<string, 
   return apiFetch('/flats');
 }
 
-export async function updateFlatOccupancy(flatNumber: string, status: FlatOccupancy): Promise<void> {
+export async function updateFlatDetails(
+  flatNumber: string,
+  payload: {
+    status?: FlatOccupancy;
+    ownerName?: string;
+    ownerPhone?: string;
+    emails?: string[];
+  }
+): Promise<void> {
   if (getActiveAppMode() === 'sandbox') {
     const st = getSandboxState();
-    if (st.flats[flatNumber]) {
-      st.flats[flatNumber] = { ...st.flats[flatNumber], status };
+    const current = st.flats[flatNumber];
+    if (current) {
+      st.flats[flatNumber] = {
+        ...current,
+        status: payload.status ?? current.status,
+        ownerName: payload.ownerName !== undefined ? payload.ownerName : current.ownerName,
+        ownerPhone: payload.ownerPhone !== undefined ? payload.ownerPhone : current.ownerPhone,
+        emails:
+          payload.emails !== undefined
+            ? payload.emails.map((e) => e.trim().toLowerCase()).filter(Boolean)
+            : current.emails,
+      };
     }
     return;
   }
   await apiFetch(`/flats/${encodeURIComponent(flatNumber)}`, {
     method: 'PUT',
-    body: JSON.stringify({ status }),
+    body: JSON.stringify(payload),
   });
+}
+
+export async function updateFlatOccupancy(flatNumber: string, status: FlatOccupancy): Promise<void> {
+  await updateFlatDetails(flatNumber, { status });
 }
 
 export async function submitManualPayment(payload: {
@@ -430,11 +565,28 @@ export async function completeUpiAttempt(payload: {
         : a
     );
     if (payload.status === 'PENDING_VERIFICATION') {
+      const targetAttempt = st.upiAttempts.find((a) => a.txn_ref === payload.txnRef);
+      st.notifications.unshift({
+        id: Date.now(),
+        title: `UPI Review Required — Flat ${targetAttempt?.flat_number || ''}`,
+        message: `UTR ${payload.utrNumber || payload.txnRef} submitted for committee verification.`,
+        event_type: 'upi_pending',
+        is_read: false,
+        created_at: new Date().toISOString(),
+      });
       await fireAndroidNotification(
         'UPI Payment Submitted',
-        `Reference ${payload.txnRef} sent for Treasurer verification.`
+        `Reference ${payload.txnRef} sent for Secretary, Treasurer & Committee verification.`
       );
     } else if (payload.status === 'FAILED') {
+      st.notifications.unshift({
+        id: Date.now(),
+        title: 'UPI Transaction Failed',
+        message: `Reference ${payload.txnRef} logged as Failed.`,
+        event_type: 'upi_failed',
+        is_read: false,
+        created_at: new Date().toISOString(),
+      });
       await fireAndroidNotification(
         'UPI Transaction Failed',
         `Reference ${payload.txnRef} logged as Failed.`
@@ -489,6 +641,19 @@ export async function verifyUpiAttemptDecision(
         utrNumber: target.utr_number || target.txn_ref,
         remarks: `Verified UPI (${target.upi_app_name || 'App'})`,
       });
+    } else {
+      st.notifications.unshift({
+        id: Date.now(),
+        title: `UPI Verification Rejected — Flat ${target.flat_number}`,
+        message: reason || 'Payment could not be matched against bank statement.',
+        event_type: 'upi_rejected',
+        is_read: false,
+        created_at: new Date().toISOString(),
+      });
+      await fireAndroidNotification(
+        `UPI Rejected — Flat ${target.flat_number}`,
+        reason || 'Payment proof was rejected by society committee.'
+      );
     }
     return;
   }
@@ -629,7 +794,18 @@ export async function createComplaint(payload: {
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     });
-    await fireAndroidNotification(`Complaint Submitted — Flat ${payload.flatNumber}`, payload.title);
+    st.notifications.unshift({
+      id: Date.now() + 1,
+      title: `[Open] Complaint — Flat ${payload.flatNumber} (${payload.priority})`,
+      message: `${payload.category}: ${payload.title}`,
+      event_type: 'complaint_created',
+      is_read: false,
+      created_at: new Date().toISOString(),
+    });
+    await fireAndroidNotification(
+      `New Complaint — Flat ${payload.flatNumber}`,
+      `[${payload.priority}] ${payload.title}`
+    );
     return;
   }
   await apiFetch('/complaints', {
@@ -653,18 +829,34 @@ export async function updateComplaintStatus(
 ): Promise<void> {
   if (getActiveAppMode() === 'sandbox') {
     const st = getSandboxState();
+    const target = st.complaints.find((c) => c.id === id);
     st.complaints = st.complaints.map((c) =>
       c.id === id
-        ? { ...c, status, resolution_note: resolutionNote, resolved_by: 'secretary', updated_at: new Date().toISOString() }
+        ? { ...c, status, resolution_note: resolutionNote, resolved_by: 'committee', updated_at: new Date().toISOString() }
         : c
     );
-    await fireAndroidNotification(`Complaint ${status}`, resolutionNote || `Ticket #${id} updated.`);
+    st.notifications.unshift({
+      id: Date.now(),
+      title: `[${status}] Complaint — Flat ${target?.flat_number || ''}`,
+      message: resolutionNote || `Ticket #${id} "${target?.title || ''}" marked as ${status}.`,
+      event_type: 'complaint_updated',
+      is_read: false,
+      created_at: new Date().toISOString(),
+    });
+    await fireAndroidNotification(
+      `Complaint ${status} — Flat ${target?.flat_number || ''}`,
+      resolutionNote || `Ticket #${id} status changed to ${status}.`
+    );
     return;
   }
   await apiFetch(`/complaints/${id}/status`, {
     method: 'PATCH',
     body: JSON.stringify({ status, resolutionNote }),
   });
+  await fireAndroidNotification(
+    `Complaint ${status}`,
+    resolutionNote || `Complaint ticket #${id} marked ${status}.`
+  );
 }
 
 export async function fetchNotices(): Promise<NoticeItem[]> {
@@ -686,6 +878,14 @@ export async function publishNotice(payload: {
       id: Date.now(),
       ...payload,
       posted_by: 'secretary',
+      created_at: new Date().toISOString(),
+    });
+    getSandboxState().notifications.unshift({
+      id: Date.now() + 2,
+      title: `Society Notice: ${payload.title}`,
+      message: payload.body.slice(0, 110),
+      event_type: 'notice_published',
+      is_read: false,
       created_at: new Date().toISOString(),
     });
     await fireAndroidNotification(`Society Notice: ${payload.title}`, payload.body.slice(0, 100));
@@ -712,6 +912,14 @@ export async function markNotificationRead(id: number): Promise<void> {
   await apiFetch(`/notifications/${id}/read`, { method: 'POST' });
 }
 
+export async function markAllNotificationsRead(): Promise<void> {
+  if (getActiveAppMode() === 'sandbox') {
+    getSandboxState().notifications = getSandboxState().notifications.map((n) => ({ ...n, is_read: true }));
+    return;
+  }
+  await apiFetch('/notifications/read-all', { method: 'POST' });
+}
+
 export async function sendSettingsOtp(): Promise<void> {
   if (getActiveAppMode() === 'sandbox') return;
   await apiFetch('/send-settings-otp', { method: 'POST' });
@@ -732,6 +940,18 @@ export async function updateSocietySettings(payload: {
       Object.keys(st.flats).forEach((k) => {
         st.flats[k] = { ...st.flats[k], maintenanceAmount: payload.maintenanceAmount! };
       });
+      st.notifications.unshift({
+        id: Date.now(),
+        title: 'Monthly Maintenance Rate Updated',
+        message: `Society monthly maintenance rate updated to Rs. ${payload.maintenanceAmount} per flat.`,
+        event_type: 'rate_updated',
+        is_read: false,
+        created_at: new Date().toISOString(),
+      });
+      await fireAndroidNotification(
+        'Maintenance Rate Revised',
+        `New monthly maintenance amount is Rs. ${payload.maintenanceAmount}.`
+      );
     }
     if (payload.upiVpa || payload.upiPayeeName || payload.upiQrMode) {
       const nextVpa = payload.upiVpa || st.upiConfig.vpa;

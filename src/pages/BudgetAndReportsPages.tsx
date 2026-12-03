@@ -1,20 +1,10 @@
 /**
  * Budget Portal (Committee) & Shared Society Reports Tab (All Members)
+ * Features CustomSelect pickers, automated/manual 5th-to-5th Monthly Cycle PDFs,
+ * and dual Yearly selection (Indian Financial Year Apr–Mar vs English Calendar Year Jan–Dec).
  */
 
-import { useState } from 'react';
-import {
-  CalendarCheck,
-  Download,
-  Eye,
-  FileSpreadsheet,
-  FileText,
-  LineChart,
-  MinusCircle,
-  PlusCircle,
-  Share2,
-  Wallet,
-} from 'lucide-react';
+import { useMemo, useState } from 'react';
 import type { AuthUser, BudgetSummary, SharedReportSummary } from '@/types';
 import {
   addBudgetEntry,
@@ -24,11 +14,15 @@ import {
 import {
   buildAnnualStatementPdf,
   buildBudgetTransactionsPdf,
+  buildMonthlyFifthToFifthPdf,
   buildProfitLossPdf,
+  getFifthToFifthCycles,
   type GeneratedPdfPayload,
+  type YearlyCalendarMode,
 } from '@/services/pdfGenerator';
 import { saveOrSharePdfNative } from '@/services/nativeBridge';
 import { PdfInAppPreviewModal } from '@/components/common/BrandAndMotion';
+import { CustomSelect, type SelectOption } from '@/components/common/AppleUI';
 
 export function BudgetPage({
   user,
@@ -42,7 +36,10 @@ export function BudgetPage({
   readonly showToast: (msg: string, severity?: 'success' | 'error' | 'info' | 'warning') => void;
 }) {
   const currentYear = new Date().getFullYear();
-  const years = Array.from({ length: currentYear - 2023 + 1 }, (_, i) => currentYear - i);
+  const years = useMemo(
+    () => Array.from({ length: currentYear - 2023 + 2 }, (_, i) => currentYear + 1 - i),
+    [currentYear]
+  );
 
   const [addAmount, setAddAmount] = useState('');
   const [addDate, setAddDate] = useState(new Date().toISOString().slice(0, 10));
@@ -52,10 +49,35 @@ export function BudgetPage({
   const [deductDate, setDeductDate] = useState(new Date().toISOString().slice(0, 10));
   const [deductReason, setDeductReason] = useState('');
 
-  const [plYear, setPlYear] = useState(String(currentYear));
+  const monthlyCycles = useMemo(() => getFifthToFifthCycles(new Date(), 6), []);
+  const [selectedCycleStart, setSelectedCycleStart] = useState(monthlyCycles[0]?.startIso || '');
+
+  const [yearlyMode, setYearlyMode] = useState<YearlyCalendarMode>('indian_fy');
+  const [selectedCalendarYear, setSelectedCalendarYear] = useState(String(currentYear));
+  const [selectedIndianFy, setSelectedIndianFy] = useState(`${currentYear}-${currentYear + 1}`);
   const [txnYear, setTxnYear] = useState('all');
-  const [fyYear, setFyYear] = useState(`${currentYear}-${currentYear + 1}`);
   const [busy, setBusy] = useState(false);
+
+  const cycleOptions: SelectOption[] = monthlyCycles.map((c) => ({
+    value: c.startIso,
+    label: c.shortLabel,
+    subtitle: c.label,
+  }));
+
+  const calendarYearOptions: SelectOption[] = years.map((y) => ({
+    value: String(y),
+    label: `Calendar ${y} (Jan–Dec)`,
+  }));
+
+  const indianFyOptions: SelectOption[] = years.map((y) => ({
+    value: `${y}-${y + 1}`,
+    label: `Indian FY ${y}-${y + 1} (Apr–Mar)`,
+  }));
+
+  const txnYearOptions: SelectOption[] = [
+    { value: 'all', label: 'All Recorded Years' },
+    ...years.map((y) => ({ value: String(y), label: `Year ${y}` })),
+  ];
 
   const totalAdditions = budget.history
     .filter((t) => t.type === 'Addition')
@@ -106,39 +128,45 @@ export function BudgetPage({
         actor: user,
       });
       await onReload();
-      showToast('Report shared to Society Reports tab for all residents.', 'success');
+      showToast('Monochrome PDF shared to Society Reports tab.', 'success');
     } else {
       const res = await saveOrSharePdfNative(payload.base64, payload.fileName, false);
       showToast(`Downloaded to ${res.location}`, 'success');
     }
   };
 
+  const activeCycle =
+    monthlyCycles.find((c) => c.startIso === selectedCycleStart) || monthlyCycles[0];
+  const yearlyPeriodValue =
+    yearlyMode === 'indian_fy' ? selectedIndianFy : selectedCalendarYear;
+
   return (
-    <div className="space-y-4 pb-28">
-      {/* Total Funds Hero */}
-      <section className="cyan-hero-gradient rounded-3xl p-5 text-white shadow-xl space-y-3">
+    <div className="space-y-3.5 pb-24">
+      {/* Compact Monochrome Reserve Summary */}
+      <section className="tactile-card rounded-2xl p-4 space-y-2.5">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Wallet className="w-5 h-5" />
-            <h2 className="text-sm font-bold text-cyan-100">Total Society Funds Available</h2>
-          </div>
-          <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-white/20">Live Ledger</span>
+          <h2 className="text-xs font-bold uppercase tracking-wide text-on-surface-variant">
+            Total Society Funds Available
+          </h2>
+          <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-surface-variant border border-outline-variant text-on-surface">
+            Live Ledger
+          </span>
         </div>
-        <p className="text-3xl font-extrabold tracking-tight">
+        <p className="text-2xl font-bold tracking-tight text-on-surface">
           Rs. {budget.totalFunds.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
         </p>
-        <div className="space-y-1.5 pt-1">
-          <div className="flex justify-between text-[11px] font-semibold text-cyan-100">
+        <div className="space-y-1.5">
+          <div className="flex justify-between text-[11px] font-semibold text-on-surface-variant">
             <span>Income: Rs. {totalAdditions.toLocaleString('en-IN')}</span>
             <span>Expenses: Rs. {totalDeductions.toLocaleString('en-IN')}</span>
           </div>
-          <div className="h-2.5 rounded-full bg-white/20 overflow-hidden flex">
+          <div className="h-2 rounded-full bg-surface-variant border border-outline-variant overflow-hidden flex">
             <div
-              className="bg-emerald-300 h-full"
+              className="bg-on-surface h-full"
               style={{ width: `${Math.round((totalAdditions / ratioBase) * 100)}%` }}
             />
             <div
-              className="bg-rose-300 h-full"
+              className="bg-on-surface-variant/35 h-full"
               style={{ width: `${Math.round((totalDeductions / ratioBase) * 100)}%` }}
             />
           </div>
@@ -147,185 +175,267 @@ export function BudgetPage({
 
       {/* Add & Deduct Cards */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <div className="tactile-card rounded-3xl p-4 space-y-3">
-          <div className="flex items-center gap-2 text-emerald-600">
-            <PlusCircle className="w-5 h-5" />
-            <h3 className="text-sm font-extrabold">Add Society Fund</h3>
-          </div>
+        <div className="tactile-card rounded-2xl p-4 space-y-2.5">
+          <h3 className="text-sm font-bold text-success">Add Society Fund</h3>
           <input
             type="number"
             min={1}
             value={addAmount}
             onChange={(e) => setAddAmount(e.target.value)}
             placeholder="Amount (Rs.)"
-            className="w-full rounded-xl border-outline bg-surface text-sm"
+            className="w-full rounded-xl text-sm"
           />
           <input
             type="date"
             value={addDate}
             onChange={(e) => setAddDate(e.target.value)}
-            className="w-full rounded-xl border-outline bg-surface text-sm"
+            className="w-full rounded-xl text-sm"
           />
           <input
             type="text"
             value={addReason}
             onChange={(e) => setAddReason(e.target.value)}
             placeholder="Source / Reason for addition"
-            className="w-full rounded-xl border-outline bg-surface text-sm"
+            className="w-full rounded-xl text-sm"
           />
           <button
             type="button"
             disabled={busy}
             onClick={() => void handleEntry('Addition')}
-            className="w-full py-3 rounded-2xl bg-emerald-600 text-white text-xs font-extrabold"
+            className="w-full py-3 rounded-xl bg-success text-white text-xs font-bold"
           >
             Add Amount
           </button>
         </div>
 
-        <div className="tactile-card rounded-3xl p-4 space-y-3">
-          <div className="flex items-center gap-2 text-error">
-            <MinusCircle className="w-5 h-5" />
-            <h3 className="text-sm font-extrabold">Deduct Expense</h3>
-          </div>
+        <div className="tactile-card rounded-2xl p-4 space-y-2.5">
+          <h3 className="text-sm font-bold text-error">Deduct Expense</h3>
           <input
             type="number"
             min={1}
             value={deductAmount}
             onChange={(e) => setDeductAmount(e.target.value)}
             placeholder="Amount (Rs.)"
-            className="w-full rounded-xl border-outline bg-surface text-sm"
+            className="w-full rounded-xl text-sm"
           />
           <input
             type="date"
             value={deductDate}
             onChange={(e) => setDeductDate(e.target.value)}
-            className="w-full rounded-xl border-outline bg-surface text-sm"
+            className="w-full rounded-xl text-sm"
           />
           <input
             type="text"
             value={deductReason}
             onChange={(e) => setDeductReason(e.target.value)}
             placeholder="Expense description (Lift, Tank, Watchman...)"
-            className="w-full rounded-xl border-outline bg-surface text-sm"
+            className="w-full rounded-xl text-sm"
           />
           <button
             type="button"
             disabled={busy}
             onClick={() => void handleEntry('Deduction')}
-            className="w-full py-3 rounded-2xl bg-error text-white text-xs font-extrabold"
+            className="w-full py-3 rounded-xl bg-error text-white text-xs font-bold"
           >
             Deduct Amount
           </button>
         </div>
       </section>
 
-      {/* Export & Share Reports */}
-      <section className="tactile-card rounded-3xl p-4 space-y-3">
-        <h3 className="text-sm font-extrabold text-on-surface">
-          Export & Share Expense Reports
-        </h3>
-        <p className="text-2xs text-on-surface-variant">
-          Download PDF locally or tap Share to publish directly into the Society Reports tab for every resident:
-        </p>
-
-        {/* P/L Report */}
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <select
-            value={plYear}
-            onChange={(e) => setPlYear(e.target.value)}
-            className="rounded-xl border-outline bg-surface text-xs font-bold"
-          >
-            {years.map((y) => (
-              <option key={y} value={y}>{y}</option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={() => void handleReportAction(buildProfitLossPdf(budget.history, plYear), false)}
-            className="flex-1 py-2.5 px-3 rounded-xl bg-surface-variant text-xs font-bold flex items-center justify-center gap-1"
-          >
-            <LineChart className="w-4 h-4 text-primary" /> P/L PDF
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleReportAction(buildProfitLossPdf(budget.history, plYear), true)}
-            className="py-2.5 px-3 rounded-xl bg-primary-container text-on-primary-container text-xs font-bold flex items-center gap-1"
-          >
-            <Share2 className="w-4 h-4" /> Share
-          </button>
+      {/* Monochrome B&W PDF Generators: Monthly 5th-to-5th + Dual Yearly + Ledger */}
+      <section className="tactile-card rounded-2xl p-4 space-y-4">
+        <div>
+          <h3 className="text-sm font-bold text-on-surface">
+            Black & White PDF Financial Statements
+          </h3>
+          <p className="text-[11px] text-on-surface-variant mt-0.5">
+            Archival monochrome print formatting. Download locally or tap Share to publish for all flats.
+          </p>
         </div>
 
-        {/* Transaction History */}
-        <div className="flex flex-wrap items-center gap-2">
-          <select
+        {/* 1. 5th-to-5th Monthly Cycle */}
+        <div className="rounded-xl p-3 bg-surface-variant border border-outline-variant space-y-2">
+          <p className="text-xs font-bold text-on-surface">
+            Monthly Settlement Cycle (5th to 5th)
+          </p>
+          <p className="text-[11px] text-on-surface-variant">
+            Covers society receipts & expenses from the 5th of one month to the 5th of the next month (e.g., 5th Nov to 5th Dec).
+          </p>
+          <CustomSelect
+            value={activeCycle.startIso}
+            options={cycleOptions}
+            onChange={setSelectedCycleStart}
+          />
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() =>
+                void handleReportAction(
+                  buildMonthlyFifthToFifthPdf(budget.history, activeCycle),
+                  false
+                )
+              }
+              className="py-2.5 px-3 rounded-xl border border-outline bg-surface text-xs font-bold text-on-surface"
+            >
+              Download Monthly PDF
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                void handleReportAction(
+                  buildMonthlyFifthToFifthPdf(budget.history, activeCycle),
+                  true
+                )
+              }
+              className="py-2.5 px-3 rounded-xl tactile-cta text-xs font-bold"
+            >
+              Share Monthly PDF
+            </button>
+          </div>
+        </div>
+
+        {/* 2. Dual Yearly Option: Indian Financial Year vs English Calendar Year */}
+        <div className="rounded-xl p-3 bg-surface-variant border border-outline-variant space-y-2.5">
+          <p className="text-xs font-bold text-on-surface">
+            Yearly Calendar System (Indian FY vs English Calendar)
+          </p>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => setYearlyMode('indian_fy')}
+              className={`py-2 px-2 rounded-xl text-[11px] font-bold border transition-colors ${
+                yearlyMode === 'indian_fy'
+                  ? 'bg-primary text-on-primary border-primary'
+                  : 'bg-surface border-outline-variant text-on-surface-variant'
+              }`}
+            >
+              Indian Year (Apr–Mar)
+            </button>
+            <button
+              type="button"
+              onClick={() => setYearlyMode('english_calendar')}
+              className={`py-2 px-2 rounded-xl text-[11px] font-bold border transition-colors ${
+                yearlyMode === 'english_calendar'
+                  ? 'bg-primary text-on-primary border-primary'
+                  : 'bg-surface border-outline-variant text-on-surface-variant'
+              }`}
+            >
+              English Year (Jan–Dec)
+            </button>
+          </div>
+
+          <CustomSelect
+            value={yearlyPeriodValue}
+            options={yearlyMode === 'indian_fy' ? indianFyOptions : calendarYearOptions}
+            onChange={(val) =>
+              yearlyMode === 'indian_fy'
+                ? setSelectedIndianFy(val)
+                : setSelectedCalendarYear(val)
+            }
+          />
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                void handleReportAction(
+                  buildProfitLossPdf(budget.history, yearlyPeriodValue, yearlyMode),
+                  false
+                )
+              }
+              className="py-2.5 px-3 rounded-xl border border-outline bg-surface text-xs font-bold text-on-surface"
+            >
+              P/L Summary PDF
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                void handleReportAction(
+                  buildProfitLossPdf(budget.history, yearlyPeriodValue, yearlyMode),
+                  true
+                )
+              }
+              className="py-2.5 px-3 rounded-xl tactile-cta text-xs font-bold"
+            >
+              Share P/L PDF
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                void handleReportAction(
+                  buildAnnualStatementPdf(budget.history, yearlyPeriodValue, yearlyMode),
+                  false
+                )
+              }
+              className="py-2.5 px-3 rounded-xl border border-outline bg-surface text-xs font-bold text-on-surface"
+            >
+              Annual Statement PDF
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                void handleReportAction(
+                  buildAnnualStatementPdf(budget.history, yearlyPeriodValue, yearlyMode),
+                  true
+                )
+              }
+              className="py-2.5 px-3 rounded-xl tactile-cta text-xs font-bold"
+            >
+              Share Annual PDF
+            </button>
+          </div>
+        </div>
+
+        {/* 3. Full Ledger Export */}
+        <div className="rounded-xl p-3 bg-surface-variant border border-outline-variant space-y-2">
+          <CustomSelect
+            label="Full Transaction Ledger Filter"
             value={txnYear}
-            onChange={(e) => setTxnYear(e.target.value)}
-            className="rounded-xl border-outline bg-surface text-xs font-bold"
-          >
-            <option value="all">All Years</option>
-            {years.map((y) => (
-              <option key={y} value={y}>{y}</option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={() => void handleReportAction(buildBudgetTransactionsPdf(budget.history, txnYear), false)}
-            className="flex-1 py-2.5 px-3 rounded-xl bg-surface-variant text-xs font-bold flex items-center justify-center gap-1"
-          >
-            <FileSpreadsheet className="w-4 h-4 text-primary" /> TXN PDF
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleReportAction(buildBudgetTransactionsPdf(budget.history, txnYear), true)}
-            className="py-2.5 px-3 rounded-xl bg-primary-container text-on-primary-container text-xs font-bold flex items-center gap-1"
-          >
-            <Share2 className="w-4 h-4" /> Share
-          </button>
-        </div>
-
-        {/* Annual Statement */}
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={fyYear}
-            onChange={(e) => setFyYear(e.target.value)}
-            className="rounded-xl border-outline bg-surface text-xs font-bold"
-          >
-            {years.map((y) => (
-              <option key={y} value={`${y}-${y + 1}`}>FY {y}-{y + 1}</option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={() => void handleReportAction(buildAnnualStatementPdf(budget.history, fyYear), false)}
-            className="flex-1 py-2.5 px-3 rounded-xl bg-surface-variant text-xs font-bold flex items-center justify-center gap-1"
-          >
-            <CalendarCheck className="w-4 h-4 text-emerald-600" /> Annual PDF
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleReportAction(buildAnnualStatementPdf(budget.history, fyYear), true)}
-            className="py-2.5 px-3 rounded-xl bg-primary-container text-on-primary-container text-xs font-bold flex items-center gap-1"
-          >
-            <Share2 className="w-4 h-4" /> Share
-          </button>
+            options={txnYearOptions}
+            onChange={setTxnYear}
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                void handleReportAction(buildBudgetTransactionsPdf(budget.history, txnYear), false)
+              }
+              className="py-2.5 px-3 rounded-xl border border-outline bg-surface text-xs font-bold text-on-surface"
+            >
+              Ledger PDF
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                void handleReportAction(buildBudgetTransactionsPdf(budget.history, txnYear), true)
+              }
+              className="py-2.5 px-3 rounded-xl tactile-cta text-xs font-bold"
+            >
+              Share Ledger
+            </button>
+          </div>
         </div>
       </section>
 
       {/* Transaction Ledger */}
       <section className="space-y-2">
-        <h3 className="text-sm font-extrabold text-on-surface px-1">Recent Budget Ledger</h3>
+        <h3 className="text-xs font-bold uppercase tracking-wide text-on-surface px-1">
+          Recent Budget Ledger
+        </h3>
         {budget.history.map((txn) => (
           <div key={txn.id} className="tactile-card rounded-2xl p-3.5 flex items-center justify-between gap-2 text-xs">
             <div className="min-w-0">
               <p className="font-bold text-on-surface">{txn.reason}</p>
-              <p className="text-2xs text-on-surface-variant">
+              <p className="text-[11px] text-on-surface-variant">
                 {String(txn.date).slice(0, 10)} • {txn.type}
               </p>
             </div>
             <span
-              className={`font-extrabold flex-shrink-0 ${
-                txn.type === 'Addition' ? 'text-emerald-600' : 'text-error'
+              className={`font-bold flex-shrink-0 ${
+                txn.type === 'Addition' ? 'text-success' : 'text-error'
               }`}
             >
               {txn.type === 'Addition' ? '+' : '-'}Rs. {txn.amount.toLocaleString('en-IN')}
@@ -339,7 +449,6 @@ export function BudgetPage({
 
 /**
  * Shared Society Reports Tab (Accessible to Residents & Committee)
- * Supports instant offline in-app PDF preview via Android PdfRenderer + Download.
  */
 export function ReportsPage({
   reports,
@@ -380,35 +489,30 @@ export function ReportsPage({
   };
 
   return (
-    <div className="space-y-4 pb-28">
-      <section className="glass-surface rounded-3xl p-4 flex items-center gap-3">
-        <div className="w-11 h-11 rounded-2xl cyan-hero-gradient text-white flex items-center justify-center flex-shrink-0">
-          <FileText className="w-6 h-6" />
-        </div>
-        <div>
-          <h2 className="text-base font-extrabold text-on-surface">Society Shared Reports</h2>
-          <p className="text-2xs text-on-surface-variant">
-            Expense statements and maintenance summaries shared by your Secretary & Treasurer. Preview inside the app or download PDF.
-          </p>
-        </div>
+    <div className="space-y-3 pb-24">
+      <section className="tactile-card rounded-2xl p-4 space-y-1">
+        <h2 className="text-base font-bold text-on-surface">Society Shared Reports</h2>
+        <p className="text-[11px] text-on-surface-variant">
+          Automated 5th-to-5th monthly cycles, Profit & Loss statements, and annual summaries shared in clean black-and-white print PDF format.
+        </p>
       </section>
 
       {reports.length === 0 ? (
-        <div className="tactile-card rounded-3xl p-8 text-center text-xs text-on-surface-variant">
+        <div className="tactile-card rounded-2xl p-8 text-center text-xs text-on-surface-variant">
           No society reports have been shared yet.
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {reports.map((rep) => (
-            <article key={rep.id} className="tactile-card rounded-3xl p-4 space-y-3">
+            <article key={rep.id} className="tactile-card rounded-2xl p-4 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <h3 className="text-sm font-extrabold text-on-surface">{rep.title}</h3>
-                  <p className="text-2xs text-on-surface-variant">
+                  <h3 className="text-sm font-bold text-on-surface">{rep.title}</h3>
+                  <p className="text-[11px] text-on-surface-variant">
                     {rep.period_label} • Shared by {rep.shared_by} ({rep.shared_by_role.replace('_', ' ')})
                   </p>
                 </div>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-primary-container text-on-primary-container">
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-surface-variant border border-outline-variant text-on-surface">
                   PDF
                 </span>
               </div>
@@ -418,19 +522,17 @@ export function ReportsPage({
                   type="button"
                   disabled={loadingId === rep.id}
                   onClick={() => void openReport(rep, false)}
-                  className="flex-1 tactile-cta py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
+                  className="flex-1 tactile-cta py-2.5 px-3 rounded-xl text-xs font-bold"
                 >
-                  <Eye className="w-4 h-4" />
-                  <span>{loadingId === rep.id ? 'Opening...' : 'In-App Preview'}</span>
+                  {loadingId === rep.id ? 'Opening...' : 'In-App Preview'}
                 </button>
                 <button
                   type="button"
                   disabled={loadingId === rep.id}
                   onClick={() => void openReport(rep, true)}
-                  className="py-2.5 px-4 rounded-xl bg-surface-variant text-on-surface text-xs font-bold flex items-center justify-center gap-1.5"
+                  className="py-2.5 px-4 rounded-xl bg-surface-variant border border-outline-variant text-on-surface text-xs font-bold"
                 >
-                  <Download className="w-4 h-4 text-primary" />
-                  <span>Save</span>
+                  Save PDF
                 </button>
               </div>
             </article>

@@ -35,7 +35,16 @@ export type ReportType =
   | 'budget_transactions'
   | 'profit_loss'
   | 'annual_statement'
+  | 'monthly_cycle'
+  | 'english_year_statement'
   | 'custom_expense';
+
+export interface FontCustomization {
+  readonly family: 'apple' | 'inter' | 'plus_jakarta' | 'serif' | 'mono';
+  readonly scale: 'compact' | 'standard' | 'large' | 'xlarge';
+  readonly weight: '400' | '500' | '600' | '700';
+  readonly color: 'monochrome' | 'graphite' | 'emerald' | 'amber';
+}
 
 export type NavTab = 'home' | 'maintenance' | 'budget' | 'reports' | 'complaints' | 'settings';
 
@@ -66,6 +75,8 @@ export interface FlatRecord {
   readonly name: string;
   readonly floor: string;
   readonly status: FlatOccupancy;
+  readonly ownerName: string;
+  readonly ownerPhone: string;
   readonly maintenanceAmount: number;
   readonly emails: string[];
   readonly maintenanceStatus: Record<string, Record<string, boolean>>;
@@ -180,4 +191,5 @@ export interface ToastMessage {
   readonly id: string;
   readonly message: string;
   readonly severity: 'success' | 'error' | 'info' | 'warning';
+  readonly expiresAt?: number;
 }

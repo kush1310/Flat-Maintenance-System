@@ -1,9 +1,7 @@
 // backend/db.js
 /**
- * PostgreSQL / Neon Serverless database pool, idempotent schema initializer,
- * and initial seed setup for Shreeji Complex Finance.
- *
- * Compatible with Neon PgBouncer pooled connection strings as well as standard PostgreSQL.
+ * PostgreSQL / Neon Serverless database pool and idempotent schema initializer
+ * for Solvance (Shreeji Complex Finance).
  */
 
 const { Pool } = require("pg");
@@ -13,14 +11,6 @@ const bcrypt = require("bcryptjs");
 
 const connectionString = process.env.DATABASE_URL;
 
-/**
- * createPool
- *
- * Creates a PostgreSQL connection pool configured for Neon Serverless Postgres
- * or local PostgreSQL when DATABASE_URL is available.
- *
- * @returns {Pool|null} Configured Pool instance or null when unconfigured.
- */
 function createPool() {
   if (!connectionString || connectionString.trim().length === 0) {
     console.warn("[DB] DATABASE_URL is not configured. Database routes will return 503 until configured.");
@@ -45,15 +35,6 @@ function createPool() {
 
 const pool = createPool();
 
-/**
- * query
- *
- * Executes a parameterized SQL statement against the PostgreSQL pool.
- *
- * @param  {string} text   - Parameterized SQL query ($1, $2...).
- * @param  {Array}  params - Bound parameter values.
- * @returns {Promise<import('pg').QueryResult>} Query execution result.
- */
 async function query(text, params = []) {
   if (!pool) {
     const err = new Error("Database not configured. Set DATABASE_URL to Neon PostgreSQL.");
@@ -63,13 +44,6 @@ async function query(text, params = []) {
   return pool.query(text, params);
 }
 
-/**
- * recordAuditLog
- *
- * Persists an immutable security/financial audit event without crashing caller flows.
- *
- * @param {{ actorUsername?: string, actorRole?: string, action: string, targetEntity?: string, metadata?: Object, ipAddress?: string }} entry
- */
 async function recordAuditLog(entry) {
   if (!pool) return;
   try {
@@ -90,12 +64,6 @@ async function recordAuditLog(entry) {
   }
 }
 
-/**
- * initDB
- *
- * Runs idempotent DDL migrations from backend/db.sql and seeds baseline
- * society data (24 flats across 6 floors, settings, default accounts, and initial notice).
- */
 async function initDB() {
   if (!pool) {
     console.warn("[DB] Skipping initDB because DATABASE_URL is not set.");
@@ -147,14 +115,14 @@ async function initDB() {
     const years = [2023, 2024, 2025, 2026, 2027, 2028];
     const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-    // Seed all 24 flats idempotently
     for (const [floorLabel, flatNumbers] of Object.entries(floorMap)) {
       for (const flatNum of flatNumbers) {
+        const defaultOwner = flatNum === "303" ? "Kush Shah" : `Owner Flat ${flatNum}`;
         await client.query(
-          `INSERT INTO flats (flat_number, floor_label, status, maintenance_amount)
-           VALUES ($1, $2, 'Owned', 500.00)
+          `INSERT INTO flats (flat_number, floor_label, status, owner_name, owner_phone, maintenance_amount)
+           VALUES ($1, $2, 'Owned', $3, '', 500.00)
            ON CONFLICT (flat_number) DO UPDATE SET floor_label = EXCLUDED.floor_label`,
-          [flatNum, floorLabel]
+          [flatNum, floorLabel, defaultOwner]
         );
 
         const existingEmails = await client.query(
@@ -183,14 +151,13 @@ async function initDB() {
       }
     }
 
-    // Seed settings including dummy QR UPI defaults
     const defaultSettings = [
       ["maintenanceAmount", "500"],
       ["upiVpa", "shreejicomplex.dummy@okaxis"],
       ["upiPayeeName", "Shreeji Complex CHS"],
       ["upiMerchantCode", "0000"],
       ["upiQrMode", "DUMMY"],
-      ["upiQrNote", "Dummy society UPI QR active for testing. Secretary can update real bank QR in Settings."],
+      ["upiQrNote", "Dummy society UPI QR active for testing. Committee can update official bank QR in Settings."],
     ];
     for (const [key, val] of defaultSettings) {
       await client.query(
@@ -199,7 +166,6 @@ async function initDB() {
       );
     }
 
-    // Seed Secretary user cleanly with bcrypt cost 12
     const secretaryCheck = await client.query(
       "SELECT id FROM users WHERE role = 'secretary' OR username = 'secretary' OR username = 'admin' LIMIT 1"
     );
@@ -214,21 +180,19 @@ async function initDB() {
         ["secretary", secretaryEmail, secretaryHash, "Kush Shah (Secretary)"]
       );
     } else {
-      // Ensure existing legacy 'admin' user is mapped to 'secretary' role
       await client.query(
         "UPDATE users SET role = 'secretary' WHERE username = 'admin' AND role = 'resident'"
       );
     }
 
-    // Seed baseline notice if none exist
     const noticeCount = await client.query("SELECT COUNT(*) FROM notices");
     if (Number(noticeCount.rows[0].count) === 0) {
       await client.query(
         `INSERT INTO notices (title, body, category, pinned, posted_by)
          VALUES ($1, $2, 'General', TRUE, 'secretary')`,
         [
-          "Welcome to Shreeji Complex Finance Mobile",
-          "Residents can inspect flat maintenance dues, pay directly via any installed UPI app, preview shared society expense reports, and raise maintenance complaints.",
+          "Welcome to Solvance — Shreeji Complex",
+          "Pay monthly maintenance directly via your UPI app, view 5th-to-5th monthly expense reports, and track society complaints.",
         ]
       );
     }

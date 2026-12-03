@@ -1,20 +1,9 @@
 /**
- * Home Overview Dashboard (Role-Aware: Resident vs Committee/Treasurer/Secretary)
+ * Home Overview Dashboard (Apple Minimalist — Zero Gradients, Zero Decorative Icons)
+ * Compact card density across mobile screens.
  */
 
 import { motion } from 'motion/react';
-import {
-  AlertCircle,
-  ArrowUpRight,
-  Building2,
-  CheckCircle2,
-  FileText,
-  Megaphone,
-  MessageSquareWarning,
-  QrCode,
-  ShieldCheck,
-  Wallet,
-} from 'lucide-react';
 import type {
   AuthUser,
   BudgetSummary,
@@ -52,7 +41,6 @@ export function HomeOverviewPage({
   const isPrivileged = user.role !== 'resident';
   const currentYear = String(new Date().getFullYear());
 
-  // Compute statistics
   const allFlatsArr = Object.values(flats);
   const openComplaints = complaints.filter((c) => c.status === 'Open' || c.status === 'In Progress').length;
   const pendingUpiCount = upiAttempts.filter((a) => a.status === 'PENDING_VERIFICATION').length;
@@ -73,156 +61,152 @@ export function HomeOverviewPage({
   const societyCollectionPct = Math.round((committeePaidSlots / totalSlots) * 100);
 
   return (
-    <div className="space-y-4 pb-28">
-      {/* Hero Banner */}
+    <div className="space-y-3 pb-24">
+      {/* Compact Top Summary Card */}
       <motion.section
-        initial={{ opacity: 0, y: 12 }}
+        initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        className="cyan-hero-gradient rounded-3xl p-5 text-white shadow-xl space-y-4"
+        transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+        className="tactile-card rounded-2xl p-4 space-y-3"
       >
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start justify-between gap-2">
           <div>
-            <p className="text-xs font-semibold text-cyan-100">
-              {isPrivileged ? 'Society Management Command' : `Welcome Home, Flat ${myFlat?.name || ''}`}
+            <p className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-wide">
+              {isPrivileged ? 'Society Management' : `Flat ${myFlat?.name || ''} Overview`}
             </p>
-            <h2 className="text-2xl font-extrabold tracking-tight mt-0.5">{user.fullName}</h2>
+            <h2 className="text-lg font-bold text-on-surface leading-tight mt-0.5">
+              {user.fullName}
+            </h2>
           </div>
           {user.biometricMandatory && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-white/20 backdrop-blur-sm">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              Bio Protected
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-surface-variant border border-outline-variant text-on-surface">
+              Bio Locked
             </span>
           )}
         </div>
 
         {isPrivileged ? (
-          <div className="grid grid-cols-2 gap-3 pt-1">
-            <div className="rounded-2xl bg-white/15 backdrop-blur-sm p-3.5">
-              <p className="text-[11px] text-cyan-100 font-medium">Total Society Reserve</p>
-              <p className="text-xl font-extrabold mt-0.5">
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="rounded-xl bg-surface-variant border border-outline-variant p-3">
+              <p className="text-[11px] text-on-surface-variant font-medium">Society Reserve</p>
+              <p className="text-lg font-bold text-on-surface mt-0.5">
                 Rs. {budget.totalFunds.toLocaleString('en-IN')}
               </p>
             </div>
-            <div className="rounded-2xl bg-white/15 backdrop-blur-sm p-3.5">
-              <p className="text-[11px] text-cyan-100 font-medium">{currentYear} Collection</p>
-              <p className="text-xl font-extrabold mt-0.5">{societyCollectionPct}% Paid</p>
+            <div className="rounded-xl bg-surface-variant border border-outline-variant p-3">
+              <p className="text-[11px] text-on-surface-variant font-medium">{currentYear} Collection</p>
+              <p className="text-lg font-bold text-on-surface mt-0.5">{societyCollectionPct}% Paid</p>
             </div>
           </div>
         ) : (
-          <div className="rounded-2xl bg-white/15 backdrop-blur-sm p-4 flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs text-cyan-100 font-semibold">
-                {currentYear} Maintenance Progress ({myPaidMonths}/12 months)
+          <div className="rounded-xl bg-surface-variant border border-outline-variant p-3 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[11px] text-on-surface-variant font-medium">
+                {currentYear} Status ({myPaidMonths}/12 Paid)
               </p>
-              <p className="text-xl font-extrabold mt-0.5">
+              <p className="text-base font-bold text-on-surface mt-0.5 truncate">
                 {myUnpaidMonths === 0
-                  ? 'All Clear for ' + currentYear
+                  ? `All Clear (${currentYear})`
                   : `Rs. ${myPendingTotal.toLocaleString('en-IN')} Pending`}
               </p>
-              <div className="w-40 h-2 rounded-full bg-white/25 mt-2 overflow-hidden">
-                <div className="h-full bg-white rounded-full transition-all" style={{ width: `${myPct}%` }} />
+              <div className="w-32 h-1.5 rounded-full bg-outline-variant mt-1.5 overflow-hidden">
+                <div className="h-full bg-primary rounded-full" style={{ width: `${myPct}%` }} />
               </div>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('maintenance')}
-              className="px-4 py-3 rounded-2xl bg-white text-cyan-700 text-xs font-extrabold shadow-md flex items-center gap-1.5 flex-shrink-0"
+              className="tactile-cta px-4 py-2.5 rounded-xl text-xs font-bold flex-shrink-0"
             >
-              <QrCode className="w-4 h-4" />
-              <span>Pay Now</span>
+              Pay Now
             </button>
           </div>
         )}
       </motion.section>
 
-      {/* Quick KPI Grid */}
-      <section className="grid grid-cols-2 gap-3">
+      {/* Compact Quick Action Grid */}
+      <section className="grid grid-cols-2 gap-2.5">
         <button
           type="button"
           onClick={() => onNavigate('maintenance')}
-          className="tactile-card rounded-2xl p-4 text-left space-y-1.5 hover:border-primary transition-colors"
+          className="tactile-card rounded-2xl p-3.5 text-left space-y-1 hover:border-on-surface transition-colors"
         >
-          <div className="flex items-center justify-between">
-            <Building2 className="w-5 h-5 text-primary" />
-            <ArrowUpRight className="w-4 h-4 text-on-surface-variant" />
+          <div className="flex items-center justify-between text-on-surface-variant text-xs font-semibold">
+            <span>{isPrivileged ? 'Flats' : 'Dues'}</span>
+            <span>→</span>
           </div>
-          <p className="text-lg font-extrabold text-on-surface">
-            {isPrivileged ? `${allFlatsArr.length} Flats` : `${myPaidMonths} / 12 Paid`}
+          <p className="text-base font-bold text-on-surface">
+            {isPrivileged ? `${allFlatsArr.length} Units` : `${myPaidMonths} / 12 Paid`}
           </p>
-          <p className="text-2xs text-on-surface-variant font-medium">
-            {isPrivileged
-              ? `${pendingUpiCount} UPI payment(s) awaiting approval`
-              : `${myUnpaidMonths} month(s) pending in ${currentYear}`}
+          <p className="text-[11px] text-on-surface-variant">
+            {isPrivileged ? `${pendingUpiCount} UPI pending review` : `${myUnpaidMonths} pending`}
           </p>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('reports')}
-          className="tactile-card rounded-2xl p-4 text-left space-y-1.5 hover:border-primary transition-colors"
+          className="tactile-card rounded-2xl p-3.5 text-left space-y-1 hover:border-on-surface transition-colors"
         >
-          <div className="flex items-center justify-between">
-            <FileText className="w-5 h-5 text-tealdepth" />
-            <ArrowUpRight className="w-4 h-4 text-on-surface-variant" />
+          <div className="flex items-center justify-between text-on-surface-variant text-xs font-semibold">
+            <span>Reports</span>
+            <span>→</span>
           </div>
-          <p className="text-lg font-extrabold text-on-surface">{reports.length} Shared</p>
-          <p className="text-2xs text-on-surface-variant font-medium">
-            Tap to preview & download society PDFs
-          </p>
+          <p className="text-base font-bold text-on-surface">{reports.length} Shared</p>
+          <p className="text-[11px] text-on-surface-variant">5th-to-5th & Yearly PDFs</p>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('complaints')}
-          className="tactile-card rounded-2xl p-4 text-left space-y-1.5 hover:border-primary transition-colors"
+          className="tactile-card rounded-2xl p-3.5 text-left space-y-1 hover:border-on-surface transition-colors"
         >
-          <div className="flex items-center justify-between">
-            <MessageSquareWarning className="w-5 h-5 text-warning" />
-            <ArrowUpRight className="w-4 h-4 text-on-surface-variant" />
+          <div className="flex items-center justify-between text-on-surface-variant text-xs font-semibold">
+            <span>Complaints</span>
+            <span>→</span>
           </div>
-          <p className="text-lg font-extrabold text-on-surface">{openComplaints} Active</p>
-          <p className="text-2xs text-on-surface-variant font-medium">
-            {isPrivileged ? 'Society maintenance tickets' : 'Raise or track flat issues'}
+          <p className="text-base font-bold text-on-surface">{openComplaints} Active</p>
+          <p className="text-[11px] text-on-surface-variant">
+            {isPrivileged ? 'Manage tickets' : 'Raise / track issue'}
           </p>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate(isPrivileged ? 'budget' : 'maintenance')}
-          className="tactile-card rounded-2xl p-4 text-left space-y-1.5 hover:border-primary transition-colors"
+          className="tactile-card rounded-2xl p-3.5 text-left space-y-1 hover:border-on-surface transition-colors"
         >
-          <div className="flex items-center justify-between">
-            <Wallet className="w-5 h-5 text-success" />
-            <ArrowUpRight className="w-4 h-4 text-on-surface-variant" />
+          <div className="flex items-center justify-between text-on-surface-variant text-xs font-semibold">
+            <span>{isPrivileged ? 'Ledger' : 'Rate'}</span>
+            <span>→</span>
           </div>
-          <p className="text-lg font-extrabold text-on-surface">Rs. {monthlyRate}/mo</p>
-          <p className="text-2xs text-on-surface-variant font-medium">
-            {isPrivileged ? 'Manage funds & P/L statements' : 'View failed & verified UPI logs'}
+          <p className="text-base font-bold text-on-surface">Rs. {monthlyRate}/mo</p>
+          <p className="text-[11px] text-on-surface-variant">
+            {isPrivileged ? 'Income & expense P/L' : 'Verified & failed UPI logs'}
           </p>
         </button>
       </section>
 
-      {/* Pinned & Recent Notices */}
-      <section className="tactile-card rounded-3xl p-4 space-y-3">
+      {/* Compact Notice Board */}
+      <section className="tactile-card rounded-2xl p-4 space-y-2.5">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Megaphone className="w-4 h-4 text-primary" />
-            <h3 className="text-sm font-extrabold text-on-surface">Society Notice Board</h3>
-          </div>
+          <h3 className="text-xs font-bold uppercase tracking-wide text-on-surface">
+            Society Notice Board
+          </h3>
           <button
             type="button"
             onClick={() => onNavigate('complaints')}
-            className="text-2xs font-bold text-primary"
+            className="text-xs font-bold text-on-surface underline underline-offset-4"
           >
             View All
           </button>
         </div>
 
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           {notices.slice(0, 3).map((notice) => (
             <article
               key={notice.id}
-              className="rounded-2xl p-3 bg-surface-variant/80 border border-outline-variant space-y-1"
+              className="rounded-xl p-3 bg-surface-variant border border-outline-variant space-y-1"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-on-surface">{notice.title}</span>
@@ -230,37 +214,32 @@ export function HomeOverviewPage({
                   {notice.category}
                 </span>
               </div>
-              <p className="text-2xs text-on-surface-variant leading-relaxed">{notice.body}</p>
+              <p className="text-[11px] text-on-surface-variant leading-relaxed">{notice.body}</p>
             </article>
           ))}
         </div>
       </section>
 
-      {/* Resident Recent Payment Status Summary */}
+      {/* Recent UPI Attempts (Residents) */}
       {!isPrivileged && upiAttempts.length > 0 && (
-        <section className="tactile-card rounded-3xl p-4 space-y-2.5">
-          <h3 className="text-sm font-extrabold text-on-surface">Recent UPI Attempts</h3>
+        <section className="tactile-card rounded-2xl p-4 space-y-2">
+          <h3 className="text-xs font-bold uppercase tracking-wide text-on-surface">
+            Recent UPI Attempts
+          </h3>
           {upiAttempts.slice(0, 3).map((att) => (
             <div
               key={att.txn_ref}
               className="flex items-center justify-between py-2 border-b last:border-b-0 border-outline-variant text-xs"
             >
-              <div className="flex items-center gap-2">
-                {att.status === 'VERIFIED' ? (
-                  <CheckCircle2 className="w-4 h-4 text-success" />
-                ) : (
-                  <AlertCircle className="w-4 h-4 text-warning" />
-                )}
-                <div>
-                  <p className="font-bold text-on-surface">
-                    {att.months.join(', ')} ({att.year})
-                  </p>
-                  <p className="text-2xs text-on-surface-variant">{att.upi_app_name || 'UPI'}</p>
-                </div>
+              <div>
+                <p className="font-bold text-on-surface">
+                  {att.months.join(', ')} ({att.year})
+                </p>
+                <p className="text-[11px] text-on-surface-variant">{att.upi_app_name || 'UPI'}</p>
               </div>
               <div className="text-right">
-                <p className="font-extrabold text-on-surface">Rs. {att.amount}</p>
-                <p className="text-[10px] font-bold text-primary">{att.status}</p>
+                <p className="font-bold text-on-surface">Rs. {att.amount}</p>
+                <p className="text-[10px] font-bold text-on-surface-variant">{att.status}</p>
               </div>
             </div>
           ))}

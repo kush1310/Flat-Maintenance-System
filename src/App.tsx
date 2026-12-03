@@ -1,17 +1,23 @@
 /**
- * Root Application Coordinator for Shreeji Complex Finance.
- * Manages Session Auth, Mandatory Biometric Blur Gate for Privileged Roles,
- * First-Time Legal Consent Onboarding, Notification Drawer, and Adaptive Theme.
+ * Root Application Coordinator for Solvance (Shreeji Complex Finance).
+ *
+ * Features:
+ * - Instant-response Lenis smooth scrolling with pause/resume lock when modals open
+ * - Screenshots permitted globally by default; FLAG_SECURE activated only during UPI payment stage
+ * - Mandatory BackdropBlurBiometricLock for Secretary, Treasurer, and Committee Member roles
+ * - Deduplicated Toast System (2500ms initial expiry, max 3000ms single-toast cap on repeat triggers)
+ * - Dynamic Notifications Drawer with Mark as Read & Mark All Read + Sign-Out Confirmation Modal
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Lenis from 'lenis';
 import { App as CapacitorApp } from '@capacitor/app';
-import { X, Bell, CheckCircle2 } from 'lucide-react';
 import type {
   AuthUser,
   BudgetSummary,
   ComplaintItem,
   FlatRecord,
+  FontCustomization,
   NavTab,
   NoticeItem,
   NotificationItem,
@@ -31,6 +37,7 @@ import {
   fetchUpiAttempts,
   fetchUpiConfig,
   logoutSession,
+  markAllNotificationsRead,
   markNotificationRead,
   recordLegalConsent,
 } from '@/services/api';
@@ -40,6 +47,13 @@ import {
   BackdropBlurBiometricLock,
   LegalConsentOnboardingModal,
 } from '@/components/common/BrandAndMotion';
+import {
+  applyFontCustomization,
+  loadFontCustomization,
+  MaterialIcon,
+  SignOutConfirmModal,
+  useBodyScrollLock,
+} from '@/components/common/AppleUI';
 import { BottomNavbar, TopAppBar } from '@/components/navigation/NavigationChrome';
 import { AuthScreenHost } from '@/pages/AuthPages';
 import { HomeOverviewPage } from '@/pages/HomeOverviewPage';
@@ -64,6 +78,7 @@ export default function App() {
   const [biometricUnlocked, setBiometricUnlocked] = useState(false);
   const [activeTab, setActiveTab] = useState<NavTab>('home');
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('shreeji_dark') === 'true');
+  const [fontPrefs, setFontPrefs] = useState<FontCustomization>(() => loadFontCustomization());
 
   const [flats, setFlats] = useState<Record<string, FlatRecord>>({});
   const [budget, setBudget] = useState<BudgetSummary>({ totalFunds: 0, history: [] });
@@ -75,23 +90,89 @@ export default function App() {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
   const [notifOpen, setNotifOpen] = useState(false);
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const toastTimersRef = useRef<Map<string, { timer: ReturnType<typeof setTimeout>; createdAt: number }>>(
+    new Map()
+  );
 
+  useBodyScrollLock(notifOpen);
+
+  /**
+   * Snappy instant-feeling scroll physics via Lenis (fast blink-of-an-eye response),
+   * pausing automatically whenever useBodyScrollLock engages on a modal or drawer.
+   */
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof requestAnimationFrame === 'undefined') return;
+    let rafId = 0;
+    let lenisInstance: Lenis | null = null;
+    try {
+      lenisInstance = new Lenis({
+        duration: 0.24,
+        lerp: 0.42,
+        smoothWheel: true,
+        touchMultiplier: 1.8,
+      });
+      window.__solvanceLenis = lenisInstance;
+
+      const raf = (time: number) => {
+        lenisInstance?.raf(time);
+        rafId = requestAnimationFrame(raf);
+      };
+      rafId = requestAnimationFrame(raf);
+    } catch {
+      /* ignore inside headless/node DOM stubs */
+    }
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      if (lenisInstance) {
+        lenisInstance.destroy();
+      }
+      delete window.__solvanceLenis;
+    };
+  }, []);
+
+  /**
+   * Deduplicated Toast Notification System:
+   * - Never stacks duplicate messages simultaneously on screen.
+   * - Initial display duration is 2500ms; re-triggering renews expiry within a 3000ms cap.
+   */
   const showToast = useCallback(
     (message: string, severity: ToastMessage['severity'] = 'info') => {
-      const id = `${Date.now()}-${Math.random()}`;
-      setToasts((prev) => [...prev, { id, message, severity }]);
-      setTimeout(() => {
-        setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, 3400);
+      const normalized = message.trim();
+      const now = Date.now();
+      const existing = toastTimersRef.current.get(normalized);
+
+      if (existing) {
+        clearTimeout(existing.timer);
+        const remainingCap = Math.max(400, 3000 - (now - existing.createdAt));
+        const nextDelay = Math.min(2500, remainingCap);
+        const timer = setTimeout(() => {
+          toastTimersRef.current.delete(normalized);
+          setToasts((prev) => prev.filter((t) => t.message !== normalized));
+        }, nextDelay);
+        toastTimersRef.current.set(normalized, { timer, createdAt: existing.createdAt });
+        return;
+      }
+
+      const id = `${now}-${Math.random().toString(36).slice(2, 7)}`;
+      setToasts((prev) => [...prev, { id, message: normalized, severity, expiresAt: now + 2500 }]);
+      const timer = setTimeout(() => {
+        toastTimersRef.current.delete(normalized);
+        setToasts((prev) => prev.filter((t) => t.message !== normalized));
+      }, 2500);
+      toastTimersRef.current.set(normalized, { timer, createdAt: now });
     },
     []
   );
 
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', darkMode);
+    const root = document.documentElement;
+    root.classList.toggle('dark', darkMode);
     localStorage.setItem('shreeji_dark', String(darkMode));
-  }, [darkMode]);
+    applyFontCustomization(fontPrefs, darkMode);
+  }, [darkMode, fontPrefs]);
 
   const loadWorkspaceData = useCallback(async (currentUser: AuthUser) => {
     const [fData, bData, uCfg, uAttempts, cData, rData, nNotices, nFeed] = await Promise.all([
@@ -116,6 +197,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    // Ensure screenshots remain enabled globally on launch (locked only during payment sheets)
+    void setScreenSecureFlag(false);
     checkActiveSession()
       .then((sessionUser) => {
         if (sessionUser) {
@@ -124,7 +207,6 @@ export default function App() {
             !sessionUser.biometricMandatory ||
             sessionStorage.getItem('shreeji_biometric_verified') === sessionUser.username;
           setBiometricUnlocked(alreadyBio);
-          void setScreenSecureFlag(sessionUser.biometricMandatory);
         }
       })
       .finally(() => setBooting(false));
@@ -145,7 +227,9 @@ export default function App() {
       }
     });
     const backPromise = CapacitorApp.addListener('backButton', ({ canGoBack }) => {
-      if (notifOpen) {
+      if (signOutConfirmOpen) {
+        setSignOutConfirmOpen(false);
+      } else if (notifOpen) {
         setNotifOpen(false);
       } else if (activeTab !== 'home') {
         setActiveTab('home');
@@ -158,28 +242,41 @@ export default function App() {
       void subPromise.then((h) => h.remove()).catch(() => {});
       void backPromise.then((h) => h.remove()).catch(() => {});
     };
-  }, [user, activeTab, notifOpen]);
+  }, [user, activeTab, notifOpen, signOutConfirmOpen]);
 
   const handleAuthenticated = (loggedUser: AuthUser) => {
     setUser(loggedUser);
     setActiveTab('home');
     const needsBio = loggedUser.biometricMandatory;
     setBiometricUnlocked(!needsBio);
-    void setScreenSecureFlag(needsBio);
+    void setScreenSecureFlag(false);
   };
 
-  const handleLogout = async () => {
+  const performConfirmedLogout = async () => {
+    setSignOutConfirmOpen(false);
     await logoutSession();
     setUser(null);
     setBiometricUnlocked(false);
     setNotifOpen(false);
+    void setScreenSecureFlag(false);
     showToast('Signed out securely.', 'info');
+  };
+
+  const handleMarkSingleRead = (id: number) => {
+    void markNotificationRead(id);
+    setNotifications((prev) => prev.map((x) => (x.id === id ? { ...x, is_read: true } : x)));
+  };
+
+  const handleMarkAllRead = () => {
+    void markAllNotificationsRead();
+    setNotifications((prev) => prev.map((x) => ({ ...x, is_read: true })));
+    showToast('All notifications marked as read.', 'success');
   };
 
   if (booting) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[var(--md-sys-color-background)]">
-        <div className="w-10 h-10 rounded-full border-4 border-primary/30 border-t-primary animate-spin" />
+        <div className="w-8 h-8 rounded-full border-2 border-outline border-t-on-surface animate-spin" />
       </div>
     );
   }
@@ -192,7 +289,7 @@ export default function App() {
   const unreadCount = notifications.filter((n) => !n.is_read).length;
 
   return (
-    <div className="min-h-screen bg-[var(--md-sys-color-background)] text-on-surface flex flex-col">
+    <div className="min-h-screen bg-[var(--md-sys-color-background)] text-on-surface flex flex-col transition-colors duration-200">
       <TopAppBar
         user={user}
         unreadCount={unreadCount}
@@ -201,7 +298,7 @@ export default function App() {
         onOpenNotifications={() => setNotifOpen(true)}
       />
 
-      <main className="flex-1 max-w-3xl w-full mx-auto px-4 pt-4">
+      <main className="flex-1 max-w-3xl w-full mx-auto px-4 pt-3.5">
         {activeTab === 'home' && (
           <HomeOverviewPage
             user={user}
@@ -256,9 +353,11 @@ export default function App() {
             upiConfig={upiConfig}
             monthlyRate={upiConfig.monthlyAmount}
             darkMode={darkMode}
+            fontPrefs={fontPrefs}
+            onUpdateFontPrefs={setFontPrefs}
             onToggleDark={() => setDarkMode((d) => !d)}
             onReload={() => loadWorkspaceData(user)}
-            onLogout={() => void handleLogout()}
+            onLogout={() => setSignOutConfirmOpen(true)}
             showToast={showToast}
           />
         )}
@@ -275,11 +374,11 @@ export default function App() {
         <BackdropBlurBiometricLock
           user={user}
           onUnlocked={() => setBiometricUnlocked(true)}
-          onSignOut={() => void handleLogout()}
+          onSignOut={() => setSignOutConfirmOpen(true)}
         />
       )}
 
-      {/* First-Login Legal & Android Notification Consent Onboarding */}
+      {/* First-Login Legal & Mandatory Notification Consent Onboarding */}
       {biometricUnlocked && !user.hasAcceptedLegal && (
         <LegalConsentOnboardingModal
           user={user}
@@ -291,50 +390,85 @@ export default function App() {
               notifGranted
             );
             setUser({ ...user, hasAcceptedLegal: true });
-            showToast('Welcome to Shreeji Complex Finance.', 'success');
+            showToast('Welcome to Solvance.', 'success');
           }}
         />
       )}
 
-      {/* Notifications Drawer */}
+      {/* Notifications Drawer (Scroll Locked) */}
       {notifOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/55 backdrop-blur-sm">
-          <div className="glass-surface-strong w-full max-w-sm h-full p-5 pt-safe pb-safe flex flex-col">
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-black/70"
+          onClick={() => setNotifOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-surface border-l border-outline-variant w-full max-w-sm h-full p-5 pt-safe pb-safe flex flex-col shadow-2xl"
+          >
             <div className="flex items-center justify-between pb-3 border-b border-outline-variant">
-              <div className="flex items-center gap-2">
-                <Bell className="w-5 h-5 text-primary" />
-                <h2 className="text-base font-extrabold text-on-surface">Notifications</h2>
+              <div>
+                <h2 className="text-base font-bold text-on-surface">Notifications</h2>
+                <p className="text-[11px] text-on-surface-variant">
+                  {unreadCount} unread updates
+                </p>
               </div>
-              <button type="button" onClick={() => setNotifOpen(false)} className="touch-target flex items-center justify-center">
-                <X className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-1.5">
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleMarkAllRead}
+                    className="px-2.5 py-1.5 rounded-xl bg-surface-variant border border-outline-variant text-[11px] font-bold text-on-surface"
+                  >
+                    Mark All Read
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen(false)}
+                  className="touch-target flex items-center justify-center text-on-surface"
+                  aria-label="Close notifications"
+                >
+                  <MaterialIcon name="close" className="w-5 h-5" />
+                </button>
+              </div>
             </div>
-            <div className="flex-1 overflow-y-auto py-3 space-y-2.5">
+
+            <div
+              className="flex-1 overflow-y-auto modal-scroll-region py-3 space-y-2"
+              data-lenis-prevent
+            >
               {notifications.length === 0 ? (
-                <p className="text-xs text-on-surface-variant text-center pt-10">No notifications yet.</p>
+                <p className="text-xs text-on-surface-variant text-center pt-10">
+                  No notifications yet.
+                </p>
               ) : (
                 notifications.map((n) => (
-                  <button
+                  <div
                     key={n.id}
-                    type="button"
-                    onClick={() => {
-                      void markNotificationRead(n.id);
-                      setNotifications((prev) =>
-                        prev.map((x) => (x.id === n.id ? { ...x, is_read: true } : x))
-                      );
-                    }}
-                    className={`w-full text-left rounded-2xl p-3 border transition-colors ${
+                    className={`w-full rounded-2xl p-3.5 border transition-colors ${
                       n.is_read
-                        ? 'bg-surface/60 border-outline-variant'
-                        : 'bg-primary-container/40 border-primary/40'
+                        ? 'bg-surface border-outline-variant opacity-75'
+                        : 'bg-surface-variant border-on-surface'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-extrabold text-on-surface">{n.title}</span>
-                      {n.is_read && <CheckCircle2 className="w-3.5 h-3.5 text-success" />}
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-xs font-bold text-on-surface">{n.title}</span>
+                      {!n.is_read ? (
+                        <button
+                          type="button"
+                          onClick={() => handleMarkSingleRead(n.id)}
+                          className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-primary text-on-primary flex-shrink-0"
+                        >
+                          Mark Read
+                        </button>
+                      ) : (
+                        <span className="text-[10px] font-semibold text-success flex-shrink-0">
+                          Read
+                        </span>
+                      )}
                     </div>
-                    <p className="text-2xs text-on-surface-variant mt-0.5">{n.message}</p>
-                  </button>
+                    <p className="text-[11px] text-on-surface-variant mt-1">{n.message}</p>
+                  </div>
                 ))
               )}
             </div>
@@ -342,12 +476,18 @@ export default function App() {
         </div>
       )}
 
-      {/* Toast Stack */}
+      <SignOutConfirmModal
+        open={signOutConfirmOpen}
+        onConfirm={() => void performConfirmedLogout()}
+        onCancel={() => setSignOutConfirmOpen(false)}
+      />
+
+      {/* Deduplicated Single-Instance Toast Stack */}
       <div className="fixed top-16 right-3 left-3 sm:left-auto sm:w-80 z-50 space-y-2 pointer-events-none">
         {toasts.map((t) => (
           <div
             key={t.id}
-            className="glass-surface-strong rounded-2xl px-4 py-3 text-xs font-bold text-on-surface shadow-xl pointer-events-auto border-l-4 border-l-primary"
+            className="bg-surface border border-outline-variant rounded-xl px-4 py-3 text-xs font-bold text-on-surface shadow-xl pointer-events-auto border-l-4 border-l-on-surface"
           >
             {t.message}
           </div>

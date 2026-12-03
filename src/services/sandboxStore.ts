@@ -18,7 +18,7 @@ import type {
   UpiConfig,
   UserRole,
 } from '@/types';
-import { buildProfitLossPdf } from './pdfGenerator';
+import { buildMonthlyFifthToFifthPdf, buildProfitLossPdf } from './pdfGenerator';
 
 const FLOOR_MAP: Record<string, string[]> = {
   '1st Floor': ['101', '102', '103', '104'],
@@ -66,6 +66,15 @@ function createInitialSandbox(): SandboxState {
         name: flatNum,
         floor,
         status: flatNum === '204' ? 'Rented' : flatNum === '504' ? 'Empty' : 'Owned',
+        ownerName:
+          flatNum === '303'
+            ? 'Kush Shah'
+            : flatNum === '101'
+            ? 'Aarav Patel'
+            : flatNum === '204'
+            ? 'Meera Desai'
+            : `Owner Flat ${flatNum}`,
+        ownerPhone: flatNum === '303' ? '+91 9426557314' : `+91 98250${flatNum.padStart(5, '0')}`,
         maintenanceAmount: 500,
         emails:
           flatNum === '101'
@@ -96,14 +105,17 @@ function createInitialSandbox(): SandboxState {
     { id: 2, type: 'Deduction' as const, date: '2026-09-18', amount: 6800, reason: 'AMC Lift Servicing & Safety Inspection', recordedBy: 'secretary' },
     { id: 3, type: 'Deduction' as const, date: '2026-10-04', amount: 4200, reason: 'Overhead Water Tank Cleaning & Chlorination', recordedBy: 'treasurer' },
     { id: 4, type: 'Addition' as const, date: '2026-11-02', amount: 12000, reason: 'October Maintenance Receipts', recordedBy: 'treasurer' },
+    { id: 5, type: 'Addition' as const, date: '2026-11-18', amount: 4500, reason: 'Late Cycle Maintenance Settlements', recordedBy: 'treasurer' },
+    { id: 6, type: 'Deduction' as const, date: '2026-11-25', amount: 2150, reason: 'Gate Security Lighting & CCTV Servicing', recordedBy: 'secretary' },
   ];
 
-  const samplePdf = buildProfitLossPdf(history, '2026');
+  const monthlyCyclePdf = buildMonthlyFifthToFifthPdf(history);
+  const samplePdf = buildProfitLossPdf(history, '2026', 'english_calendar');
 
   return {
     flats,
     budget: {
-      totalFunds: 37000,
+      totalFunds: 39350,
       history,
     },
     upiConfig: {
@@ -187,6 +199,18 @@ function createInitialSandbox(): SandboxState {
       },
     ],
     reports: [
+      {
+        id: 2,
+        title: monthlyCyclePdf.title,
+        report_type: monthlyCyclePdf.reportType,
+        period_label: monthlyCyclePdf.periodLabel,
+        file_name: monthlyCyclePdf.fileName,
+        summary_json: monthlyCyclePdf.summaryJson,
+        shared_by: 'treasurer',
+        shared_by_role: 'treasurer',
+        created_at: new Date().toISOString(),
+        pdf_base64: monthlyCyclePdf.base64,
+      },
       {
         id: 1,
         title: samplePdf.title,

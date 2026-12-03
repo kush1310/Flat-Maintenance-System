@@ -1,16 +1,19 @@
 -- backend/db.sql
--- Shreeji Complex Finance — PostgreSQL / Neon Serverless Schema
--- Safe to execute idempotently across fresh Neon deployments and v1.4 upgrades.
+-- Solvance (Shreeji Complex Finance) — PostgreSQL / Neon Serverless Schema
 
 CREATE TABLE IF NOT EXISTS flats (
     flat_number VARCHAR(10) PRIMARY KEY,
     floor_label VARCHAR(20) NOT NULL DEFAULT '1st Floor',
     status VARCHAR(20) NOT NULL DEFAULT 'Owned' CHECK (status IN ('Owned', 'Rented', 'Empty')),
+    owner_name VARCHAR(120) NOT NULL DEFAULT 'Flat Owner',
+    owner_phone VARCHAR(25) NOT NULL DEFAULT '',
     maintenance_amount NUMERIC(12, 2) NOT NULL DEFAULT 500.00 CHECK (maintenance_amount > 0),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 ALTER TABLE flats ADD COLUMN IF NOT EXISTS floor_label VARCHAR(20) NOT NULL DEFAULT '1st Floor';
+ALTER TABLE flats ADD COLUMN IF NOT EXISTS owner_name VARCHAR(120) NOT NULL DEFAULT 'Flat Owner';
+ALTER TABLE flats ADD COLUMN IF NOT EXISTS owner_phone VARCHAR(25) NOT NULL DEFAULT '';
 ALTER TABLE flats ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
 CREATE TABLE IF NOT EXISTS users (
@@ -30,7 +33,6 @@ CREATE TABLE IF NOT EXISTS users (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Safe column upgrades if migrating from legacy v1.4 users table
 ALTER TABLE users ADD COLUMN IF NOT EXISTS full_name VARCHAR(120) NOT NULL DEFAULT 'Society Member';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR(30) NOT NULL DEFAULT 'resident';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS flat_number VARCHAR(10) REFERENCES flats(flat_number) ON DELETE SET NULL;
@@ -142,7 +144,7 @@ CREATE INDEX IF NOT EXISTS idx_complaints_status ON complaints (status, created_
 CREATE TABLE IF NOT EXISTS shared_reports (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     title VARCHAR(180) NOT NULL,
-    report_type VARCHAR(40) NOT NULL CHECK (report_type IN ('pending_maintenance', 'flat_history', 'budget_transactions', 'profit_loss', 'annual_statement', 'custom_expense')),
+    report_type VARCHAR(40) NOT NULL,
     period_label VARCHAR(60) NOT NULL,
     file_name VARCHAR(180) NOT NULL,
     pdf_base64 TEXT NOT NULL,
@@ -151,6 +153,11 @@ CREATE TABLE IF NOT EXISTS shared_reports (
     shared_by_role VARCHAR(30) NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE shared_reports DROP CONSTRAINT IF EXISTS shared_reports_report_type_check;
+ALTER TABLE shared_reports
+    ADD CONSTRAINT shared_reports_report_type_check
+    CHECK (report_type IN ('pending_maintenance', 'flat_history', 'budget_transactions', 'profit_loss', 'annual_statement', 'monthly_cycle', 'english_year_statement', 'custom_expense'));
 
 CREATE INDEX IF NOT EXISTS idx_shared_reports_created ON shared_reports (created_at DESC);
 

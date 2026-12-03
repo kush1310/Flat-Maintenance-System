@@ -3,114 +3,140 @@
 @tailwind utilities;
 
 /* =============================================================================
-   Shreeji Complex Finance — Cyan Modernity + Material 3 Expressive System
-   Fused with Glassmorphic Surfaces & Neo-Skeuomorphic Tactile Micro-Depth
-   Responsive across Samsung OneUI, Xiaomi MIUI/HyperOS, Redmi, Realme, Vivo, OnePlus, Oppo
+   Solvance (Shreeji Complex Finance) — Apple Minimalist Light + OLED Pitch-Black Dark
+   Zero gradients, dynamic user typography, smooth light/dark transition, instant scroll.
+   Responsive across Samsung, Redmi, Xiaomi, Realme, Vivo, OnePlus, Oppo & Pixel.
    ============================================================================= */
 
 @layer base {
   :root {
     color-scheme: light;
 
-    /* Website Brand Palette (Cyan Modernity) */
-    --md-sys-color-primary: #0891b2;
-    --brand-teal-depth: #0d9488;
-    --brand-cyan-light: #06b6d4;
+    --app-font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    --app-font-scale: 1;
+    --app-font-weight: 400;
+    --app-heading-color: #000000;
+
+    --md-sys-color-primary: #111111;
+    --brand-teal-depth: #111111;
+    --brand-cyan-light: #262626;
     --md-sys-color-on-primary: #ffffff;
-    --md-sys-color-primary-container: #cffafe;
-    --md-sys-color-on-primary-container: #164e63;
+    --md-sys-color-primary-container: #e5e5ea;
+    --md-sys-color-on-primary-container: #000000;
 
-    --md-sys-color-secondary: #0d9488;
-    --md-sys-color-secondary-container: #ccfbf1;
-    --md-sys-color-on-secondary-container: #134e4a;
+    --md-sys-color-secondary: #0f766e;
+    --md-sys-color-secondary-container: #e6f4f1;
+    --md-sys-color-on-secondary-container: #0f5132;
 
-    --md-sys-color-background: #f1f5f9;
+    --md-sys-color-background: #f5f5f7;
     --md-sys-color-surface: #ffffff;
-    --md-sys-color-surface-container-low: #f8fafc;
-    --md-sys-color-surface-container: #f1f5f9;
-    --md-sys-color-surface-container-high: #e2e8f0;
-    --md-sys-color-surface-variant: #f8fafc;
+    --md-sys-color-surface-container-low: #fafafa;
+    --md-sys-color-surface-container: #f4f4f5;
+    --md-sys-color-surface-container-high: #e4e4e7;
+    --md-sys-color-surface-variant: #f4f4f5;
 
-    --md-sys-color-on-surface: #0f172a;
-    --md-sys-color-on-surface-variant: #64748b;
-    --md-sys-color-outline: #cbd5e1;
-    --md-sys-color-outline-variant: #e2e8f0;
+    --md-sys-color-on-surface: #000000;
+    --md-sys-color-on-surface-variant: #52525b;
+    --md-sys-color-outline: #d4d4d8;
+    --md-sys-color-outline-variant: #e4e4e7;
 
-    --md-sys-color-success: #10b981;
+    --md-sys-color-success: #0f766e;
     --md-sys-color-success-container: #ecfdf5;
     --md-sys-color-on-success-container: #065f46;
 
-    --md-sys-color-warning: #f59e0b;
+    --md-sys-color-warning: #b45309;
     --md-sys-color-warning-container: #fffbeb;
     --md-sys-color-on-warning-container: #92400e;
 
-    --md-sys-color-error: #ba1a1a;
-    --md-sys-color-error-container: #ffdad6;
-    --md-sys-color-on-error-container: #410002;
+    --md-sys-color-error: #b91c1c;
+    --md-sys-color-error-container: #fef2f2;
+    --md-sys-color-on-error-container: #7f1d1d;
 
-    /* Glassmorphism & Neo-Skeuomorphism Tokens */
-    --glass-bg: rgba(255, 255, 255, 0.78);
-    --glass-bg-strong: rgba(255, 255, 255, 0.90);
-    --glass-border: rgba(255, 255, 255, 0.65);
-    --glass-ring: rgba(8, 145, 178, 0.14);
-    --tactile-shadow: 0 10px 26px -6px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(8, 145, 178, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-    --tactile-btn-shadow: 0 10px 24px -4px rgba(8, 145, 178, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.35), inset 0 -2px 4px rgba(13, 148, 136, 0.35);
+    --tactile-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.03);
   }
 
   .dark {
     color-scheme: dark;
 
-    --md-sys-color-primary: #22d3ee;
-    --brand-teal-depth: #2dd4bf;
-    --brand-cyan-light: #67e8f9;
-    --md-sys-color-on-primary: #083344;
-    --md-sys-color-primary-container: #164e63;
-    --md-sys-color-on-primary-container: #cffafe;
+    --app-heading-color: #ffffff;
 
-    --md-sys-color-secondary: #2dd4bf;
-    --md-sys-color-secondary-container: #115e59;
-    --md-sys-color-on-secondary-container: #ccfbf1;
+    --md-sys-color-primary: #ffffff;
+    --brand-teal-depth: #e5e5e5;
+    --brand-cyan-light: #d4d4d4;
+    --md-sys-color-on-primary: #000000;
+    --md-sys-color-primary-container: #1f1f1f;
+    --md-sys-color-on-primary-container: #ffffff;
 
-    --md-sys-color-background: #0b1120;
-    --md-sys-color-surface: #111827;
-    --md-sys-color-surface-container-low: #172033;
-    --md-sys-color-surface-container: #1e293b;
-    --md-sys-color-surface-container-high: #334155;
-    --md-sys-color-surface-variant: #1e293b;
+    --md-sys-color-secondary: #10b981;
+    --md-sys-color-secondary-container: #052e16;
+    --md-sys-color-on-secondary-container: #a7f3d0;
 
-    --md-sys-color-on-surface: #f1f5f9;
-    --md-sys-color-on-surface-variant: #94a3b8;
-    --md-sys-color-outline: #475569;
-    --md-sys-color-outline-variant: #293548;
+    /* Pure Pitch-Black Instagram-Style OLED Dark Mode — Zero Bluish Slate */
+    --md-sys-color-background: #000000;
+    --md-sys-color-surface: #0a0a0a;
+    --md-sys-color-surface-container-low: #0a0a0a;
+    --md-sys-color-surface-container: #121212;
+    --md-sys-color-surface-container-high: #1c1c1c;
+    --md-sys-color-surface-variant: #141414;
+
+    --md-sys-color-on-surface: #ffffff;
+    --md-sys-color-on-surface-variant: #a3a3a3;
+    --md-sys-color-outline: #333333;
+    --md-sys-color-outline-variant: #262626;
 
     --md-sys-color-success: #34d399;
-    --md-sys-color-success-container: #064e3b;
+    --md-sys-color-success-container: #052e16;
     --md-sys-color-on-success-container: #a7f3d0;
 
     --md-sys-color-warning: #fbbf24;
-    --md-sys-color-warning-container: #451a03;
+    --md-sys-color-warning-container: #291800;
     --md-sys-color-on-warning-container: #fde68a;
 
-    --md-sys-color-error: #ff897d;
-    --md-sys-color-error-container: #93000a;
-    --md-sys-color-on-error-container: #ffdad6;
+    --md-sys-color-error: #f87171;
+    --md-sys-color-error-container: #2a0a0a;
+    --md-sys-color-on-error-container: #fecaca;
 
-    --glass-bg: rgba(17, 24, 39, 0.76);
-    --glass-bg-strong: rgba(17, 24, 39, 0.90);
-    --glass-border: rgba(148, 163, 184, 0.16);
-    --glass-ring: rgba(34, 211, 238, 0.18);
-    --tactile-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-    --tactile-btn-shadow: 0 10px 24px -4px rgba(8, 145, 178, 0.48), inset 0 1px 1px rgba(255, 255, 255, 0.2);
+    --tactile-shadow: 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
+
+  html {
+    font-size: calc(16px * var(--app-font-scale));
+    transition: background-color 200ms cubic-bezier(0.22, 1, 0.36, 1), color 200ms ease;
   }
 
   html,
   body {
     background-color: var(--md-sys-color-background);
     color: var(--md-sys-color-on-surface);
-    font-family: 'Plus Jakarta Sans', 'Inter', 'Roboto', system-ui, sans-serif;
+    font-family: var(--app-font-family);
+    font-weight: var(--app-font-weight);
     overflow-x: hidden;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: contain;
+    scroll-behavior: auto;
+    transition: background-color 200ms cubic-bezier(0.22, 1, 0.36, 1), color 200ms ease;
+  }
+
+  h1,
+  h2,
+  h3 {
+    color: var(--app-heading-color);
+  }
+
+  input,
+  textarea,
+  select {
+    background-color: var(--md-sys-color-surface);
+    color: var(--md-sys-color-on-surface);
+    border: 1px solid var(--md-sys-color-outline);
+    padding: 0.68rem 0.85rem;
+    transition: border-color 150ms ease, background-color 200ms ease, color 200ms ease;
+  }
+
+  input:focus,
+  textarea:focus {
+    outline: none;
+    border-color: var(--md-sys-color-on-surface);
   }
 }
 
@@ -123,57 +149,58 @@
   }
 
   .glass-surface {
-    background: var(--glass-bg);
-    backdrop-filter: blur(18px) saturate(165%);
-    -webkit-backdrop-filter: blur(18px) saturate(165%);
-    border: 1px solid var(--glass-border);
+    background: var(--md-sys-color-surface);
+    border: 1px solid var(--md-sys-color-outline-variant);
     box-shadow: var(--tactile-shadow);
+    transition: background-color 200ms ease, border-color 200ms ease;
   }
 
   .glass-surface-strong {
-    background: var(--glass-bg-strong);
-    backdrop-filter: blur(22px) saturate(180%);
-    -webkit-backdrop-filter: blur(22px) saturate(180%);
-    border: 1px solid var(--glass-border);
+    background: var(--md-sys-color-surface);
+    border: 1px solid var(--md-sys-color-outline-variant);
     box-shadow: var(--tactile-shadow);
+    transition: background-color 200ms ease, border-color 200ms ease;
   }
 
   .tactile-card {
     background: var(--md-sys-color-surface);
     border: 1px solid var(--md-sys-color-outline-variant);
     box-shadow: var(--tactile-shadow);
+    transition: background-color 200ms ease, border-color 200ms ease;
   }
 
   .tactile-cta {
-    background: linear-gradient(135deg, #0891b2 0%, #0d9488 100%);
-    color: #ffffff;
-    box-shadow: var(--tactile-btn-shadow);
-    transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms ease;
+    background-color: var(--md-sys-color-primary);
+    color: var(--md-sys-color-on-primary);
+    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease, background-color 200ms ease;
   }
 
   .tactile-cta:active {
-    transform: scale(0.975);
+    transform: scale(0.985);
+    opacity: 0.92;
   }
 
   .cyan-hero-gradient {
-    background: linear-gradient(135deg, #0891b2 0%, #0d9488 55%, #0f766e 100%);
+    background-color: #141414;
+    color: #ffffff;
   }
 
-  .shimmer-skeleton {
-    background: linear-gradient(
-      90deg,
-      var(--md-sys-color-surface-container) 25%,
-      var(--md-sys-color-surface-container-high) 50%,
-      var(--md-sys-color-surface-container) 75%
-    );
-    background-size: 200% 100%;
-    animation: shimmer 1.6s linear infinite;
+  .baron-editorial-title {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-style: italic;
+    letter-spacing: -0.01em;
   }
 
   .touch-target {
-    min-width: 48px;
-    min-height: 48px;
+    min-width: 44px;
+    min-height: 44px;
   }
+}
+
+/* Smooth fast scrolling override inside scrollable drawers/sheets without leaking */
+.modal-scroll-region {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 @media (prefers-reduced-motion: reduce) {

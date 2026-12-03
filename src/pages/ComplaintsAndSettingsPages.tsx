@@ -1,24 +1,9 @@
 /**
- * Complaints Desk + Society Notice Board + Settings, Legal & OEM Reliability Pages
+ * Complaints Desk + Society Notice Board + Settings, Dynamic Font Controls,
+ * Legal Disclosures, Failover Backend Config, and Sign-Out Confirmation.
  */
 
 import React, { useEffect, useState } from 'react';
-import {
-  BatteryCharging,
-  Building2,
-  CheckCircle2,
-  FileText,
-  HelpCircle,
-  Lock,
-  LogOut,
-  Mail,
-  Megaphone,
-  MessageSquareWarning,
-  Phone,
-  Server,
-  ShieldCheck,
-  Smartphone,
-} from 'lucide-react';
 import type {
   AuthUser,
   ComplaintCategory,
@@ -27,6 +12,7 @@ import type {
   ComplaintStatus,
   DeviceSecurityStatus,
   FlatRecord,
+  FontCustomization,
   NoticeItem,
   UpiConfig,
 } from '@/types';
@@ -34,9 +20,11 @@ import {
   createComplaint,
   getActiveAppMode,
   getConfiguredServerOrigin,
+  getFailoverServerOrigin,
   publishNotice,
   sendSettingsOtp,
   setConfiguredServerOrigin,
+  setFailoverServerOrigin,
   updateComplaintStatus,
   updateFlatEmailWithOtp,
   updateSocietySettings,
@@ -47,8 +35,13 @@ import {
   TERMS_OF_SERVICE,
   type LegalDocument,
 } from '@/data/legalContent';
-import { inspectDeviceSecurity, openOemAutostartSettings } from '@/services/nativeBridge';
+import {
+  inspectDeviceSecurity,
+  openAppNotificationSettingsNative,
+  openOemAutostartSettings,
+} from '@/services/nativeBridge';
 import { LegalDocumentModal } from '@/components/common/BrandAndMotion';
+import { CustomSelect, type SelectOption } from '@/components/common/AppleUI';
 
 const CATEGORIES: ComplaintCategory[] = [
   'Water',
@@ -62,6 +55,22 @@ const CATEGORIES: ComplaintCategory[] = [
 ];
 
 const PRIORITIES: ComplaintPriority[] = ['Low', 'Medium', 'High', 'Urgent'];
+const NOTICE_CATEGORIES: NoticeItem['category'][] = [
+  'General',
+  'Maintenance',
+  'Water',
+  'Power',
+  'Meeting',
+  'Emergency',
+];
+
+const CATEGORY_OPTIONS: SelectOption[] = CATEGORIES.map((c) => ({ value: c, label: c }));
+const PRIORITY_OPTIONS: SelectOption[] = PRIORITIES.map((p) => ({ value: p, label: p }));
+const NOTICE_CAT_OPTIONS: SelectOption[] = NOTICE_CATEGORIES.map((c) => ({ value: c, label: c }));
+const QR_MODE_OPTIONS: SelectOption[] = [
+  { value: 'DUMMY', label: 'DUMMY QR (Testing)' },
+  { value: 'VERIFIED', label: 'VERIFIED BANK QR' },
+];
 
 export function ComplaintsPage({
   user,
@@ -140,12 +149,12 @@ export function ComplaintsPage({
   };
 
   return (
-    <div className="space-y-4 pb-28">
-      <div className="flex gap-2">
+    <div className="space-y-3.5 pb-24">
+      <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
           onClick={() => setTab('complaints')}
-          className={`flex-1 py-2.5 rounded-2xl text-xs font-extrabold ${
+          className={`py-2.5 rounded-xl text-xs font-bold ${
             tab === 'complaints' ? 'tactile-cta' : 'tactile-card text-on-surface-variant'
           }`}
         >
@@ -154,7 +163,7 @@ export function ComplaintsPage({
         <button
           type="button"
           onClick={() => setTab('notices')}
-          className={`flex-1 py-2.5 rounded-2xl text-xs font-extrabold ${
+          className={`py-2.5 rounded-xl text-xs font-bold ${
             tab === 'notices' ? 'tactile-cta' : 'tactile-card text-on-surface-variant'
           }`}
         >
@@ -163,12 +172,9 @@ export function ComplaintsPage({
       </div>
 
       {tab === 'complaints' ? (
-        <div className="space-y-4">
-          <form onSubmit={handleSubmitComplaint} className="tactile-card rounded-3xl p-4 space-y-3">
-            <div className="flex items-center gap-2">
-              <MessageSquareWarning className="w-5 h-5 text-primary" />
-              <h2 className="text-sm font-extrabold text-on-surface">Raise a Maintenance Complaint</h2>
-            </div>
+        <div className="space-y-3.5">
+          <form onSubmit={handleSubmitComplaint} className="tactile-card rounded-2xl p-4 space-y-3">
+            <h2 className="text-sm font-bold text-on-surface">Raise a Maintenance Complaint</h2>
 
             <div className="grid grid-cols-3 gap-2">
               <input
@@ -177,26 +183,18 @@ export function ComplaintsPage({
                 value={flatNo}
                 onChange={(e) => setFlatNo(e.target.value)}
                 placeholder="Flat"
-                className="rounded-xl border-outline bg-surface text-xs font-bold disabled:opacity-75"
+                className="rounded-xl text-xs font-bold disabled:opacity-75"
               />
-              <select
+              <CustomSelect
                 value={category}
-                onChange={(e) => setCategory(e.target.value as ComplaintCategory)}
-                className="rounded-xl border-outline bg-surface text-xs font-semibold"
-              >
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-              <select
+                options={CATEGORY_OPTIONS}
+                onChange={(v) => setCategory(v as ComplaintCategory)}
+              />
+              <CustomSelect
                 value={priority}
-                onChange={(e) => setPriority(e.target.value as ComplaintPriority)}
-                className="rounded-xl border-outline bg-surface text-xs font-semibold"
-              >
-                {PRIORITIES.map((p) => (
-                  <option key={p} value={p}>{p}</option>
-                ))}
-              </select>
+                options={PRIORITY_OPTIONS}
+                onChange={(v) => setPriority(v as ComplaintPriority)}
+              />
             </div>
 
             <input
@@ -205,7 +203,7 @@ export function ComplaintsPage({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Short summary (e.g. Basement light flickering)"
-              className="w-full rounded-xl border-outline bg-surface text-sm"
+              className="w-full rounded-xl text-sm"
             />
 
             <textarea
@@ -213,11 +211,11 @@ export function ComplaintsPage({
               required
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Describe the issue clearly for the society team..."
-              className="w-full rounded-xl border-outline bg-surface text-sm"
+              placeholder="Describe the issue clearly for the society committee..."
+              className="w-full rounded-xl text-sm"
             />
 
-            <button type="submit" disabled={submitting} className="tactile-cta w-full py-3 rounded-2xl text-xs font-extrabold">
+            <button type="submit" disabled={submitting} className="tactile-cta w-full py-3 rounded-xl text-xs font-bold">
               {submitting ? 'Submitting Ticket...' : 'Submit Complaint'}
             </button>
           </form>
@@ -227,18 +225,18 @@ export function ComplaintsPage({
               <article key={c.id} className="tactile-card rounded-2xl p-4 space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h3 className="text-sm font-extrabold text-on-surface">{c.title}</h3>
-                    <p className="text-2xs text-on-surface-variant">
+                    <h3 className="text-sm font-bold text-on-surface">{c.title}</h3>
+                    <p className="text-[11px] text-on-surface-variant">
                       Flat {c.flat_number} • {c.category} • {c.priority} Priority
                     </p>
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-primary-container text-on-primary-container">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-surface-variant border border-outline-variant text-on-surface">
                     {c.status}
                   </span>
                 </div>
                 <p className="text-xs text-on-surface-variant">{c.description}</p>
                 {c.resolution_note && (
-                  <p className="text-2xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 rounded-xl p-2">
+                  <p className="text-[11px] font-semibold text-success bg-success-container rounded-xl p-2">
                     Update: {c.resolution_note}
                   </p>
                 )}
@@ -247,14 +245,14 @@ export function ComplaintsPage({
                     <button
                       type="button"
                       onClick={() => void handleStatusChange(c.id, 'In Progress')}
-                      className="flex-1 py-2 rounded-xl bg-amber-500/15 text-amber-700 text-2xs font-bold"
+                      className="flex-1 py-2 rounded-xl bg-warning-container text-[var(--md-sys-color-on-warning-container)] text-xs font-bold"
                     >
                       Mark In Progress
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleStatusChange(c.id, 'Resolved')}
-                      className="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-2xs font-bold"
+                      className="flex-1 py-2 rounded-xl bg-success text-white text-xs font-bold"
                     >
                       Resolve
                     </button>
@@ -265,13 +263,10 @@ export function ComplaintsPage({
           </div>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3.5">
           {isPrivileged && (
-            <form onSubmit={handlePublishNotice} className="tactile-card rounded-3xl p-4 space-y-3">
-              <div className="flex items-center gap-2">
-                <Megaphone className="w-5 h-5 text-primary" />
-                <h2 className="text-sm font-extrabold text-on-surface">Publish Society Notice</h2>
-              </div>
+            <form onSubmit={handlePublishNotice} className="tactile-card rounded-2xl p-4 space-y-3">
+              <h2 className="text-sm font-bold text-on-surface">Publish Society Notice</h2>
               <div className="grid grid-cols-3 gap-2">
                 <input
                   type="text"
@@ -279,17 +274,13 @@ export function ComplaintsPage({
                   value={noticeTitle}
                   onChange={(e) => setNoticeTitle(e.target.value)}
                   placeholder="Notice Title"
-                  className="col-span-2 rounded-xl border-outline bg-surface text-sm"
+                  className="col-span-2 rounded-xl text-sm"
                 />
-                <select
+                <CustomSelect
                   value={noticeCategory}
-                  onChange={(e) => setNoticeCategory(e.target.value as NoticeItem['category'])}
-                  className="rounded-xl border-outline bg-surface text-xs font-semibold"
-                >
-                  {(['General', 'Maintenance', 'Water', 'Power', 'Meeting', 'Emergency'] as const).map((cat) => (
-                    <option key={cat} value={cat}>{cat}</option>
-                  ))}
-                </select>
+                  options={NOTICE_CAT_OPTIONS}
+                  onChange={(v) => setNoticeCategory(v as NoticeItem['category'])}
+                />
               </div>
               <textarea
                 rows={2}
@@ -297,9 +288,9 @@ export function ComplaintsPage({
                 value={noticeBody}
                 onChange={(e) => setNoticeBody(e.target.value)}
                 placeholder="Write clear announcement for all Shreeji Complex residents..."
-                className="w-full rounded-xl border-outline bg-surface text-sm"
+                className="w-full rounded-xl text-sm"
               />
-              <button type="submit" className="tactile-cta w-full py-3 rounded-2xl text-xs font-extrabold">
+              <button type="submit" className="tactile-cta w-full py-3 rounded-xl text-xs font-bold">
                 Publish & Notify Residents
               </button>
             </form>
@@ -308,8 +299,8 @@ export function ComplaintsPage({
           {notices.map((n) => (
             <article key={n.id} className="tactile-card rounded-2xl p-4 space-y-1.5">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-extrabold text-on-surface">{n.title}</h3>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-container text-on-primary-container">
+                <h3 className="text-sm font-bold text-on-surface">{n.title}</h3>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-variant border border-outline-variant text-on-surface">
                   {n.category}
                 </span>
               </div>
@@ -328,6 +319,8 @@ export function SettingsPage({
   upiConfig,
   monthlyRate,
   darkMode,
+  fontPrefs,
+  onUpdateFontPrefs,
   onToggleDark,
   onReload,
   onLogout,
@@ -338,12 +331,15 @@ export function SettingsPage({
   readonly upiConfig: UpiConfig;
   readonly monthlyRate: number;
   readonly darkMode: boolean;
+  readonly fontPrefs: FontCustomization;
+  readonly onUpdateFontPrefs: (next: FontCustomization) => void;
   readonly onToggleDark: () => void;
   readonly onReload: () => Promise<void>;
   readonly onLogout: () => void;
   readonly showToast: (msg: string, severity?: 'success' | 'error' | 'info' | 'warning') => void;
 }) {
-  const isCommitteeLead = user.role === 'secretary' || user.role === 'treasurer';
+  // Equal administrative access across Secretary, Treasurer, and Committee Member
+  const isPrivileged = user.role !== 'resident';
   const [rateInput, setRateInput] = useState(String(monthlyRate));
   const [vpaInput, setVpaInput] = useState(upiConfig.vpa);
   const [payeeInput, setPayeeInput] = useState(upiConfig.payeeName);
@@ -355,9 +351,14 @@ export function SettingsPage({
   const [emailOtp, setEmailOtp] = useState('');
 
   const [serverOrigin, setServerOrigin] = useState(getConfiguredServerOrigin());
+  const [failoverOrigin, setFailoverOrigin] = useState(getFailoverServerOrigin());
   const [secStatus, setSecStatus] = useState<DeviceSecurityStatus | null>(null);
   const [legalDoc, setLegalDoc] = useState<LegalDocument | null>(null);
   const [showFaq, setShowFaq] = useState(false);
+
+  const flatOptions: SelectOption[] = Object.keys(flats)
+    .sort((a, b) => Number(a) - Number(b))
+    .map((f) => ({ value: f, label: `Flat ${f}` }));
 
   useEffect(() => {
     setRateInput(String(monthlyRate));
@@ -415,61 +416,131 @@ export function SettingsPage({
     }
   };
 
-  const handleSaveServerUrl = () => {
+  const handleSaveServerUrls = () => {
     try {
       setConfiguredServerOrigin(serverOrigin);
-      showToast('HTTPS backend endpoint updated.', 'success');
+      setFailoverServerOrigin(failoverOrigin);
+      showToast('Backend API & failover configuration saved.', 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Invalid HTTPS URL.', 'error');
     }
   };
 
   return (
-    <div className="space-y-4 pb-28">
-      {/* Account & Mandatory Biometric Posture */}
-      <section className="tactile-card rounded-3xl p-4 space-y-3">
+    <div className="space-y-3.5 pb-24">
+      {/* Account, Theme & Biometric Posture */}
+      <section className="tactile-card rounded-2xl p-4 space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-base font-extrabold text-on-surface">{user.fullName}</h2>
-            <p className="text-2xs text-on-surface-variant">
-              Role: {user.role.replace('_', ' ').toUpperCase()} • {getActiveAppMode() === 'sandbox' ? 'Offline Preview Mode' : 'Live Server'}
+            <h2 className="text-base font-bold text-on-surface">{user.fullName}</h2>
+            <p className="text-[11px] text-on-surface-variant">
+              Role: {user.role.replace('_', ' ').toUpperCase()} •{' '}
+              {getActiveAppMode() === 'sandbox' ? 'Offline Preview Mode' : 'Live Server'}
             </p>
           </div>
-          <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-primary-container text-on-primary-container">
-            v1.0.0
+          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-surface-variant border border-outline-variant text-on-surface">
+            v1.0.1
           </span>
         </div>
 
         {user.biometricMandatory && (
-          <div className="rounded-2xl p-3 bg-primary-container/60 text-on-primary-container text-xs font-semibold flex items-start gap-2">
-            <Lock className="w-4 h-4 flex-shrink-0 mt-0.5" />
-            <span>
-              Compulsory Fingerprint Lock is permanently active for Committee / Treasurer / Secretary accounts and cannot be disabled from Settings.
-            </span>
+          <div className="rounded-xl p-3 bg-surface-variant border border-outline-variant text-xs font-medium text-on-surface">
+            Compulsory Fingerprint Lock is permanently active for Secretary, Treasurer, and Committee Member accounts and cannot be disabled.
           </div>
         )}
 
         <div className="flex items-center justify-between pt-1">
-          <span className="text-xs font-bold text-on-surface">Appearance Mode</span>
+          <div>
+            <span className="text-xs font-bold text-on-surface block">Appearance Theme</span>
+            <span className="text-[11px] text-on-surface-variant">
+              {darkMode ? 'Pitch-Black OLED Dark Mode' : 'Apple Crisp Light Mode'}
+            </span>
+          </div>
           <button
             type="button"
             onClick={onToggleDark}
-            className="px-3.5 py-2 rounded-xl bg-surface-variant text-xs font-bold text-on-surface"
+            className="tactile-cta px-4 py-2 rounded-xl text-xs font-bold"
           >
-            {darkMode ? 'Dark Mode On' : 'Light Mode On'}
+            {darkMode ? 'Switch to Light' : 'Switch to Dark'}
           </button>
         </div>
       </section>
 
-      {/* Committee Only: Maintenance Rate & Society UPI QR Config */}
-      {isCommitteeLead && (
-        <section className="tactile-card rounded-3xl p-4 space-y-3">
+      {/* Dynamic Typography & Accessibility Customization */}
+      <section className="tactile-card rounded-2xl p-4 space-y-3">
+        <div>
+          <h3 className="text-sm font-bold text-on-surface">Typography & Display Preferences</h3>
+          <p className="text-[11px] text-on-surface-variant">
+            Customize app font style, scale, weight, and heading contrast across all screens.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <CustomSelect
+            label="Font Family"
+            value={fontPrefs.family}
+            options={[
+              { value: 'apple', label: 'Apple System' },
+              { value: 'inter', label: 'Inter Clean' },
+              { value: 'plus_jakarta', label: 'Plus Jakarta' },
+              { value: 'serif', label: 'Editorial Serif' },
+              { value: 'mono', label: 'JetBrains Mono' },
+            ]}
+            onChange={(family) =>
+              onUpdateFontPrefs({ ...fontPrefs, family: family as FontCustomization['family'] })
+            }
+          />
+          <CustomSelect
+            label="Font Size"
+            value={fontPrefs.scale}
+            options={[
+              { value: 'compact', label: 'Compact (92%)' },
+              { value: 'standard', label: 'Standard (100%)' },
+              { value: 'large', label: 'Large (108%)' },
+              { value: 'xlarge', label: 'Extra Large (115%)' },
+            ]}
+            onChange={(scale) =>
+              onUpdateFontPrefs({ ...fontPrefs, scale: scale as FontCustomization['scale'] })
+            }
+          />
+          <CustomSelect
+            label="Body Weight"
+            value={fontPrefs.weight}
+            options={[
+              { value: '400', label: 'Regular (400)' },
+              { value: '500', label: 'Medium (500)' },
+              { value: '600', label: 'SemiBold (600)' },
+              { value: '700', label: 'Bold (700)' },
+            ]}
+            onChange={(weight) =>
+              onUpdateFontPrefs({ ...fontPrefs, weight: weight as FontCustomization['weight'] })
+            }
+          />
+          <CustomSelect
+            label="Heading Ink"
+            value={fontPrefs.color}
+            options={[
+              { value: 'monochrome', label: 'Pure B&W Ink' },
+              { value: 'graphite', label: 'Soft Graphite' },
+              { value: 'emerald', label: 'Forest Green' },
+              { value: 'amber', label: 'Warm Amber' },
+            ]}
+            onChange={(color) =>
+              onUpdateFontPrefs({ ...fontPrefs, color: color as FontCustomization['color'] })
+            }
+          />
+        </div>
+      </section>
+
+      {/* Committee Equal Rights: Maintenance Rate & Society UPI QR */}
+      {isPrivileged && (
+        <section className="tactile-card rounded-2xl p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-extrabold text-on-surface">Billing & Society Bank UPI QR</h3>
+            <h3 className="text-sm font-bold text-on-surface">Billing & Society Bank UPI QR</h3>
             <button
               type="button"
               onClick={() => void handleRequestOtp()}
-              className="text-xs font-bold text-primary underline"
+              className="text-xs font-bold text-on-surface underline underline-offset-4"
             >
               Send OTP
             </button>
@@ -482,20 +553,15 @@ export function SettingsPage({
                 type="number"
                 value={rateInput}
                 onChange={(e) => setRateInput(e.target.value)}
-                className="w-full rounded-xl border-outline bg-surface text-sm"
+                className="w-full rounded-xl text-sm"
               />
             </div>
-            <div>
-              <label className="block text-[11px] text-on-surface-variant mb-1">QR Status</label>
-              <select
-                value={qrModeInput}
-                onChange={(e) => setQrModeInput(e.target.value as 'DUMMY' | 'VERIFIED')}
-                className="w-full rounded-xl border-outline bg-surface text-sm"
-              >
-                <option value="DUMMY">DUMMY QR</option>
-                <option value="VERIFIED">VERIFIED BANK QR</option>
-              </select>
-            </div>
+            <CustomSelect
+              label="QR Status"
+              value={qrModeInput}
+              options={QR_MODE_OPTIONS}
+              onChange={(v) => setQrModeInput(v as 'DUMMY' | 'VERIFIED')}
+            />
           </div>
 
           <input
@@ -503,56 +569,52 @@ export function SettingsPage({
             value={vpaInput}
             onChange={(e) => setVpaInput(e.target.value)}
             placeholder="Society UPI ID (VPA)"
-            className="w-full rounded-xl border-outline bg-surface text-sm font-mono"
+            className="w-full rounded-xl text-sm font-mono"
           />
           <input
             type="text"
             value={payeeInput}
             onChange={(e) => setPayeeInput(e.target.value)}
             placeholder="Society Bank Payee Name"
-            className="w-full rounded-xl border-outline bg-surface text-sm"
+            className="w-full rounded-xl text-sm"
           />
           <input
             type="text"
             value={settingsOtp}
             onChange={(e) => setSettingsOtp(e.target.value)}
             placeholder="6-digit Verification OTP"
-            className="w-full rounded-xl border-outline bg-surface text-sm font-mono"
+            className="w-full rounded-xl text-sm font-mono"
           />
-          <button type="button" onClick={() => void handleSaveSocietySettings()} className="tactile-cta w-full py-3 rounded-2xl text-xs font-extrabold">
+          <button
+            type="button"
+            onClick={() => void handleSaveSocietySettings()}
+            className="tactile-cta w-full py-3 rounded-xl text-xs font-bold"
+          >
             Verify OTP & Save Settings
           </button>
         </section>
       )}
 
-      {/* Flat Owner Email Management (Committee Lead) */}
-      {isCommitteeLead && (
-        <section className="tactile-card rounded-3xl p-4 space-y-3">
-          <div className="flex items-center gap-2">
-            <Mail className="w-4 h-4 text-primary" />
-            <h3 className="text-sm font-extrabold text-on-surface">Flat Owner Receipt Emails</h3>
-          </div>
+      {/* Flat Owner Email Management (Equal Committee Access) */}
+      {isPrivileged && (
+        <section className="tactile-card rounded-2xl p-4 space-y-3">
+          <h3 className="text-sm font-bold text-on-surface">Flat Owner Receipt Emails</h3>
           <div className="grid grid-cols-3 gap-2">
-            <select
+            <CustomSelect
               value={emailFlat}
-              onChange={(e) => setEmailFlat(e.target.value)}
-              className="rounded-xl border-outline bg-surface text-xs font-bold"
-            >
-              {Object.keys(flats)
-                .sort()
-                .map((f) => (
-                  <option key={f} value={f}>Flat {f}</option>
-                ))}
-            </select>
+              options={flatOptions}
+              onChange={setEmailFlat}
+              searchable
+            />
             <input
               type="email"
               value={newEmail}
               onChange={(e) => setNewEmail(e.target.value)}
               placeholder="New owner email"
-              className="col-span-2 rounded-xl border-outline bg-surface text-xs"
+              className="col-span-2 rounded-xl text-xs"
             />
           </div>
-          <p className="text-2xs text-on-surface-variant">
+          <p className="text-[11px] text-on-surface-variant">
             Current: {(flats[emailFlat]?.emails || []).join(', ') || 'None'}
           </p>
           <div className="flex gap-2">
@@ -561,12 +623,12 @@ export function SettingsPage({
               value={emailOtp}
               onChange={(e) => setEmailOtp(e.target.value)}
               placeholder="OTP"
-              className="w-28 rounded-xl border-outline bg-surface text-xs font-mono"
+              className="w-28 rounded-xl text-xs font-mono"
             />
             <button
               type="button"
               onClick={() => void handleAddFlatEmail()}
-              className="flex-1 py-2.5 rounded-xl bg-primary-container text-on-primary-container text-xs font-bold"
+              className="flex-1 py-2.5 rounded-xl bg-surface-variant border border-outline-variant text-on-surface text-xs font-bold"
             >
               Add Owner Email
             </button>
@@ -574,44 +636,66 @@ export function SettingsPage({
         </section>
       )}
 
-      {/* Multi-OEM Battery & Notification Reliability + Device Security */}
-      <section className="tactile-card rounded-3xl p-4 space-y-3">
-        <div className="flex items-center gap-2">
-          <Smartphone className="w-4 h-4 text-primary" />
-          <h3 className="text-sm font-extrabold text-on-surface">Android Compatibility & Security Posture</h3>
+      {/* Android Notifications (Non-Disableable) & OEM Compatibility */}
+      <section className="tactile-card rounded-2xl p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-bold text-on-surface">Notifications & Android Integrity</h3>
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-success-container text-[var(--md-sys-color-on-success-container)]">
+            Required
+          </span>
         </div>
+        <p className="text-[11px] text-on-surface-variant">
+          Notifications remain permanently enabled for real-time society receipts, rate changes, shared reports, and complaint tracking.
+        </p>
+
         {secStatus && (
-          <div className="text-2xs space-y-1 text-on-surface-variant">
+          <div className="text-[11px] space-y-1 text-on-surface-variant rounded-xl bg-surface-variant p-3 border border-outline-variant">
             <p>Device: <strong className="text-on-surface">{secStatus.manufacturer} {secStatus.model}</strong> (Android {secStatus.androidVersion})</p>
             <p>Screen Lock Enrolled: <strong className="text-on-surface">{secStatus.isDeviceSecure ? 'Yes' : 'Not Set'}</strong></p>
-            <p>Root Integrity: <strong className={secStatus.isRooted ? 'text-error' : 'text-emerald-600'}>{secStatus.isRooted ? 'Root Artifacts Detected' : 'Verified Clean'}</strong></p>
+            <p>Root Integrity: <strong className={secStatus.isRooted ? 'text-error' : 'text-success'}>{secStatus.isRooted ? 'Root Artifacts Detected' : 'Verified Clean'}</strong></p>
           </div>
         )}
-        <button
-          type="button"
-          onClick={() => void openOemAutostartSettings()}
-          className="w-full py-2.5 px-3 rounded-xl bg-surface-variant text-xs font-bold text-on-surface flex items-center justify-center gap-1.5"
-        >
-          <BatteryCharging className="w-4 h-4 text-primary" />
-          <span>Open Samsung / Redmi / Vivo / Oppo Autostart Settings</span>
-        </button>
+
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => void openAppNotificationSettingsNative()}
+            className="py-2.5 px-3 rounded-xl bg-surface-variant border border-outline-variant text-xs font-bold text-on-surface"
+          >
+            Notification Settings
+          </button>
+          <button
+            type="button"
+            onClick={() => void openOemAutostartSettings()}
+            className="py-2.5 px-3 rounded-xl bg-surface-variant border border-outline-variant text-xs font-bold text-on-surface"
+          >
+            OEM Autostart
+          </button>
+        </div>
 
         <div className="pt-2 border-t border-outline-variant space-y-2">
-          <label className="flex items-center gap-1.5 text-xs font-bold text-on-surface">
-            <Server className="w-4 h-4 text-primary" /> Backend API Origin (HTTPS)
+          <label className="block text-xs font-bold text-on-surface">
+            Backend Primary & Failover API Origins (HTTPS)
           </label>
+          <input
+            type="url"
+            value={serverOrigin}
+            onChange={(e) => setServerOrigin(e.target.value)}
+            placeholder="Primary: https://shreejicomplexfinance.onrender.com"
+            className="w-full rounded-xl text-xs"
+          />
           <div className="flex gap-2">
             <input
               type="url"
-              value={serverOrigin}
-              onChange={(e) => setServerOrigin(e.target.value)}
-              placeholder="https://shreejicomplexfinance.onrender.com"
-              className="flex-1 rounded-xl border-outline bg-surface text-xs"
+              value={failoverOrigin}
+              onChange={(e) => setFailoverOrigin(e.target.value)}
+              placeholder="Failover Mirror HTTPS URL (Optional)"
+              className="flex-1 rounded-xl text-xs"
             />
             <button
               type="button"
-              onClick={handleSaveServerUrl}
-              className="px-3 py-2 rounded-xl bg-primary-container text-on-primary-container text-xs font-bold"
+              onClick={handleSaveServerUrls}
+              className="px-4 py-2 rounded-xl tactile-cta text-xs font-bold"
             >
               Save
             </button>
@@ -619,66 +703,58 @@ export function SettingsPage({
         </div>
       </section>
 
-      {/* Legal Documents, Layman Guide & Contact Us */}
-      <section className="tactile-card rounded-3xl p-4 space-y-2.5">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-primary" />
-          <h3 className="text-sm font-extrabold text-on-surface">Legal, Help & Society Support</h3>
-        </div>
+      {/* Legal, Help & Contact */}
+      <section className="tactile-card rounded-2xl p-4 space-y-2.5">
+        <h3 className="text-sm font-bold text-on-surface">Legal, Help & Society Support</h3>
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={() => setLegalDoc(PRIVACY_POLICY)}
-            className="py-2.5 px-3 rounded-xl bg-surface-variant text-xs font-bold flex items-center justify-center gap-1.5"
+            className="py-2.5 px-3 rounded-xl bg-surface-variant border border-outline-variant text-xs font-bold text-on-surface"
           >
-            <FileText className="w-4 h-4 text-primary" /> Privacy Policy
+            Privacy Policy
           </button>
           <button
             type="button"
             onClick={() => setLegalDoc(TERMS_OF_SERVICE)}
-            className="py-2.5 px-3 rounded-xl bg-surface-variant text-xs font-bold flex items-center justify-center gap-1.5"
+            className="py-2.5 px-3 rounded-xl bg-surface-variant border border-outline-variant text-xs font-bold text-on-surface"
           >
-            <CheckCircle2 className="w-4 h-4 text-primary" /> Terms & Rules
+            Terms & Conditions
           </button>
         </div>
 
         <button
           type="button"
           onClick={() => setShowFaq((v) => !v)}
-          className="w-full py-2.5 px-3 rounded-xl bg-primary-container/50 text-on-primary-container text-xs font-bold flex items-center justify-center gap-1.5"
+          className="w-full py-2.5 px-3 rounded-xl border border-outline text-on-surface text-xs font-bold"
         >
-          <HelpCircle className="w-4 h-4" />
-          <span>{showFaq ? 'Hide Easy User Guide' : 'How to Use This App (Simple Guide)'}</span>
+          {showFaq ? 'Hide Easy User Guide' : 'How to Use This App (Quick Guide)'}
         </button>
 
         {showFaq && (
           <div className="space-y-2 pt-1">
             {LAYMAN_FAQ_ITEMS.map((item) => (
-              <div key={item.q} className="rounded-2xl p-3 bg-surface-variant text-xs space-y-1">
+              <div key={item.q} className="rounded-xl p-3 bg-surface-variant border border-outline-variant text-xs space-y-1">
                 <p className="font-bold text-on-surface">{item.q}</p>
-                <p className="text-2xs text-on-surface-variant leading-relaxed">{item.a}</p>
+                <p className="text-[11px] text-on-surface-variant leading-relaxed">{item.a}</p>
               </div>
             ))}
           </div>
         )}
 
-        <div className="rounded-2xl p-3 bg-surface-variant text-xs space-y-1">
-          <p className="font-extrabold text-on-surface flex items-center gap-1.5">
-            <Building2 className="w-4 h-4 text-primary" /> Contact Shreeji Complex Helpdesk
-          </p>
-          <p className="text-2xs text-on-surface-variant flex items-center gap-1.5">
-            <Phone className="w-3.5 h-3.5" /> +91 9426557314 • Developer: Kush Shah
-          </p>
-          <p className="text-2xs text-on-surface-variant">Email: kushshah.ce@gmail.com</p>
+        <div className="rounded-xl p-3 bg-surface-variant border border-outline-variant text-xs space-y-1">
+          <p className="font-bold text-on-surface">Contact Shreeji Complex Helpdesk</p>
+          <p className="text-[11px] text-on-surface-variant">+91 9426557314 • Developer: Kush Shah</p>
+          <p className="text-[11px] text-on-surface-variant">Email: kushshah.ce@gmail.com</p>
         </div>
       </section>
 
       <button
         type="button"
         onClick={onLogout}
-        className="w-full py-3.5 rounded-2xl bg-error text-white text-sm font-extrabold flex items-center justify-center gap-2 shadow-lg"
+        className="w-full py-3.5 rounded-2xl bg-error text-white text-sm font-bold"
       >
-        <LogOut className="w-4 h-4" /> Sign Out
+        Sign Out
       </button>
 
       <LegalDocumentModal doc={legalDoc} onClose={() => setLegalDoc(null)} />

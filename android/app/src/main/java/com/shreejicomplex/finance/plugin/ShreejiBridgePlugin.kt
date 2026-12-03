@@ -30,6 +30,7 @@ import androidx.activity.result.ActivityResult
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.fragment.app.FragmentActivity
@@ -577,9 +578,8 @@ class ShreejiBridgePlugin : Plugin() {
         }
     }
 
-    @PluginMethod
-    fun checkNotificationPermission(call: PluginCall) {
-        val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    private fun isNotificationsAllowed(): Boolean {
+        val permGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.POST_NOTIFICATIONS
@@ -587,19 +587,24 @@ class ShreejiBridgePlugin : Plugin() {
         } else {
             true
         }
-        call.resolve(JSObject().apply { put("granted", granted) })
+        return permGranted && NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
+
+    @PluginMethod
+    fun checkNotificationPermission(call: PluginCall) {
+        call.resolve(JSObject().apply { put("granted", isNotificationsAllowed()) })
     }
 
     @PluginMethod
     fun requestNotificationPermission(call: PluginCall) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            call.resolve(JSObject().apply { put("granted", true) })
+            call.resolve(JSObject().apply { put("granted", isNotificationsAllowed()) })
             return
         }
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
             == PackageManager.PERMISSION_GRANTED
         ) {
-            call.resolve(JSObject().apply { put("granted", true) })
+            call.resolve(JSObject().apply { put("granted", isNotificationsAllowed()) })
             return
         }
         requestPermissionForAlias("notifications", call, "handleNotifPermResult")
@@ -607,27 +612,46 @@ class ShreejiBridgePlugin : Plugin() {
 
     @PermissionCallback
     private fun handleNotifPermResult(call: PluginCall) {
-        val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-        } else {
-            true
+        call.resolve(JSObject().apply { put("granted", isNotificationsAllowed()) })
+    }
+
+    @PluginMethod
+    fun openAppNotificationSettings(call: PluginCall) {
+        try {
+            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                }
+            } else {
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                }
+            }
+            activity.startActivity(intent)
+            call.resolve(JSObject().apply { put("opened", true) })
+        } catch (_: Exception) {
+            try {
+                val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                }
+                activity.startActivity(fallback)
+                call.resolve(JSObject().apply { put("opened", true) })
+            } catch (_: Exception) {
+                call.resolve(JSObject().apply { put("opened", false) })
+            }
         }
-        call.resolve(JSObject().apply { put("granted", granted) })
     }
 
     @PluginMethod
     fun showLocalNotification(call: PluginCall) {
-        val title = call.getString("title", "Shreeji Complex Finance") ?: "Shreeji Complex Finance"
+        val title = call.getString("title", "Solvance") ?: "Solvance"
         val body = call.getString("body", "") ?: ""
         val notifId = call.getInt("id") ?: (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
+        if (!isNotificationsAllowed()) {
             call.resolve(JSObject().apply { put("shown", false) })
             return
         }
@@ -697,7 +721,7 @@ class ShreejiBridgePlugin : Plugin() {
 
     @PluginMethod
     fun setScreenSecure(call: PluginCall) {
-        val enabled = call.getBoolean("enabled", true) ?: true
+        val enabled = call.getBoolean("enabled", false) ?: false
         context.getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE)
             .edit()
             .putBoolean("screen_secure_enabled", enabled)
