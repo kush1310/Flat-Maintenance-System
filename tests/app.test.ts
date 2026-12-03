@@ -178,5 +178,52 @@ describe('Solvance Core Auth, Sandbox, Notifications & B&W PDF Generation', () =
     expect(secReports.some((r) => r.file_name === pdf.fileName)).toBe(true);
     expect(comReports.some((r) => r.file_name === pdf.fileName)).toBe(true);
     expect(resReports.some((r) => r.file_name === pdf.fileName)).toBe(false);
+
+    // Promote in 1 click to residents
+    await shareReportToSociety({
+      title: pdf.title,
+      reportType: pdf.reportType,
+      periodLabel: pdf.periodLabel,
+      fileName: pdf.fileName,
+      pdfBase64: pdf.base64,
+      summaryJson: pdf.summaryJson,
+      audience: 'all',
+      actor: committee,
+    });
+    const resAfterShare = await fetchSharedReports(resident);
+    expect(resAfterShare.some((r) => r.file_name === pdf.fileName)).toBe(true);
+  });
+
+  it('orders Treasurer/Secretary/Committee reports strictly BEFORE Personal flat reports', async () => {
+    const { orderReportsForDisplay } = await import('../src/pages/BudgetAndReportsPages');
+    const mixed = [
+      {
+        id: 1,
+        title: 'My Flat 101 Statement',
+        report_type: 'flat_history' as const,
+        period_label: 'Flat 101',
+        file_name: 'flat_101_statement.pdf',
+        summary_json: { audience: 'personal' },
+        shared_by: 'resident_101',
+        shared_by_role: 'resident' as const,
+        created_at: '2026-12-03T20:00:00Z',
+      },
+      {
+        id: 2,
+        title: 'Society P&L',
+        report_type: 'profit_loss' as const,
+        period_label: 'Year 2026',
+        file_name: 'profit_loss_CY_2026.pdf',
+        summary_json: { audience: 'all' },
+        shared_by: 'treasurer',
+        shared_by_role: 'treasurer' as const,
+        created_at: '2026-11-01T10:00:00Z',
+      },
+    ];
+    const { committeeReports, personalReports, ordered } = orderReportsForDisplay(mixed, '101');
+    expect(committeeReports.length).toBe(1);
+    expect(personalReports.length).toBe(1);
+    expect(ordered[0].shared_by_role).toBe('treasurer');
+    expect(ordered[1].report_type).toBe('flat_history');
   });
 });

@@ -5,7 +5,7 @@
 /* =============================================================================
    Solvance (Shreeji Complex Members Flat Association)
    Apple Minimalist Light + Pitch-Black OLED Dark Mode
-   Zero gradients, zero em dashes, explicit @tailwindcss/forms dark-input overrides.
+   Native 120Hz Android Scroll Safety: overflow-x clip + pan-y touch delegation.
    ============================================================================= */
 
 @layer base {
@@ -86,7 +86,7 @@
     --md-sys-color-outline: #333333;
     --md-sys-color-outline-variant: #262626;
 
-    /* Darker emerald green & crimson red palettes tuned specifically for OLED dark surfaces */
+    /* Darker emerald green & crimson red palettes tuned for OLED dark surfaces */
     --md-sys-color-success: #065f46;
     --md-sys-color-success-ink: #16a34a;
     --md-sys-color-success-container: #052e16;
@@ -106,20 +106,34 @@
 
   html {
     font-size: calc(16px * var(--app-font-scale));
+    overflow-x: clip;
+    touch-action: pan-y pinch-zoom;
     transition: background-color 200ms cubic-bezier(0.22, 1, 0.36, 1), color 200ms ease;
   }
 
-  html,
   body {
     background-color: var(--md-sys-color-background);
     color: var(--md-sys-color-on-surface);
     font-family: var(--app-font-family);
     font-weight: var(--app-font-weight);
-    overflow-x: hidden;
+    overflow-x: clip;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: contain;
-    scroll-behavior: auto;
+    touch-action: pan-y pinch-zoom;
+    -webkit-overflow-scrolling: touch;
     transition: background-color 200ms cubic-bezier(0.22, 1, 0.36, 1), color 200ms ease;
+  }
+
+  /* Guarantee touch drags started inside cards, buttons, and forms chain cleanly to viewport scroll */
+  #root,
+  main,
+  section,
+  article,
+  form,
+  button,
+  a,
+  label {
+    touch-action: pan-y pinch-zoom;
   }
 
   h1,
@@ -128,7 +142,6 @@
     color: var(--app-heading-color);
   }
 
-  /* Match @tailwindcss/forms higher attribute specificity across every input type */
   input:where(:not([type])),
   [type='text'],
   [type='email'],
@@ -149,6 +162,7 @@
     border-color: var(--md-sys-color-outline) !important;
     border-width: 1px;
     padding: 0.68rem 0.85rem;
+    touch-action: pan-y pinch-zoom;
     transition: border-color 150ms ease, background-color 200ms ease, color 200ms ease;
   }
 
@@ -241,6 +255,7 @@
 
 .modal-scroll-region {
   overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
   -webkit-overflow-scrolling: touch;
 }
 

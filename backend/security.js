@@ -20,23 +20,24 @@ let runtimeDevSecret = null;
 /**
  * getJwtSecret
  *
- * Resolves the JWT signing key strictly from environment configuration.
- * Never returns a predictable hardcoded fallback secret.
+ * Resolves the 512-bit (64-byte) symmetric JWT signing key strictly from environment configuration.
+ * Paired with HS512, a 512-bit random secret retains 256 bits of effective security
+ * against Grover's quantum key-search algorithm.
  *
- * @returns {string} Active HMAC signing secret.
- * @throws {Error} In production when JWT_SECRET is missing or shorter than 32 chars.
+ * @returns {string} Active 512-bit HMAC-SHA512 signing secret.
+ * @throws {Error} In production when JWT_SECRET is missing or shorter than 64 chars.
  */
 function getJwtSecret() {
   const envSecret = process.env.JWT_SECRET ? process.env.JWT_SECRET.trim() : "";
-  if (envSecret.length >= 32) {
+  if (envSecret.length >= 64) {
     return envSecret;
   }
   if (process.env.NODE_ENV === "production") {
-    throw new Error("FATAL: JWT_SECRET must be at least 32 characters in production.");
+    throw new Error("FATAL: JWT_SECRET must be at least 64 characters (512-bit entropy) for HS512 in production.");
   }
   if (!runtimeDevSecret) {
-    runtimeDevSecret = crypto.randomBytes(48).toString("hex");
-    console.warn("[Security] JWT_SECRET missing or short; using ephemeral CSPRNG secret for local dev session.");
+    runtimeDevSecret = crypto.randomBytes(64).toString("hex");
+    console.warn("[Security] JWT_SECRET missing or under 64 chars; using ephemeral 512-bit CSPRNG secret for local dev.");
   }
   return runtimeDevSecret;
 }
@@ -167,7 +168,7 @@ function authenticateToken(req, res, next) {
 
   try {
     const decoded = jwt.verify(token, getJwtSecret(), {
-      algorithms: ["HS256"],
+      algorithms: ["HS512"],
       issuer: "shreeji-complex-finance",
     });
 
@@ -233,7 +234,7 @@ function signSessionJwt(userPayload) {
     },
     getJwtSecret(),
     {
-      algorithm: "HS256",
+      algorithm: "HS512",
       expiresIn: "12h",
       issuer: "shreeji-complex-finance",
     }

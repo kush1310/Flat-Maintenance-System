@@ -98,14 +98,18 @@ class MainActivity : BridgeActivity() {
 
     private fun configureWebViewSandbox() {
         try {
-            bridge?.webView?.settings?.apply {
-                cacheMode = WebSettings.LOAD_DEFAULT
-                setGeolocationEnabled(false)
-                allowContentAccess = false
-                @Suppress("DEPRECATION")
-                allowFileAccessFromFileURLs = false
-                @Suppress("DEPRECATION")
-                allowUniversalAccessFromFileURLs = false
+            bridge?.webView?.apply {
+                isVerticalScrollBarEnabled = true
+                overScrollMode = android.view.View.OVER_SCROLL_IF_CONTENT_SCROLLS
+                settings.apply {
+                    cacheMode = WebSettings.LOAD_DEFAULT
+                    setGeolocationEnabled(false)
+                    allowContentAccess = false
+                    @Suppress("DEPRECATION")
+                    allowFileAccessFromFileURLs = false
+                    @Suppress("DEPRECATION")
+                    allowUniversalAccessFromFileURLs = false
+                }
             }
         } catch (_: Exception) {}
     }

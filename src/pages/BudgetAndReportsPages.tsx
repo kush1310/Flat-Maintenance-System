@@ -5,7 +5,7 @@
  */
 
 import { useMemo, useState } from 'react';
-import type { AuthUser, BudgetSummary, SharedReportSummary } from '@/types';
+import type { AuthUser, BudgetSummary, FlatRecord, SharedReportSummary } from '@/types';
 import {
   addBudgetEntry,
   fetchReportPdfBase64,
@@ -14,7 +14,9 @@ import {
 import {
   buildAnnualStatementPdf,
   buildBudgetTransactionsPdf,
+  buildFlatHistoryPdf,
   buildMonthlyFifthToFifthPdf,
+  buildPendingMaintenancePdf,
   buildProfitLossPdf,
   getFifthToFifthCycles,
   type GeneratedPdfPayload,
@@ -450,13 +452,68 @@ export function BudgetPage({
 }
 
 /**
+ * Enforces deterministic report ordering:
+ * 1. First: Reports generated/shared by Treasurer, Secretary, or Committee Member.
+ * 2. Second: Personal Flat reports belonging to the signed-in user's flat.
+ */
+export function orderReportsForDisplay(
+  reports: SharedReportSummary[],
+  myFlat?: string | null
+): {
+  committeeReports: SharedReportSummary[];
+  personalReports: SharedReportSummary[];
+  ordered: SharedReportSummary[];
+} {
+  const committeeRoles = new Set(['treasurer', 'secretary', 'committee_member']);
+  const isPersonalReport = (r: SharedReportSummary) =>
+    r.report_type === 'flat_history' || r.summary_json?.audience === 'personal';
+
+  const sortDesc = (a: SharedReportSummary, b: SharedReportSummary) =>
+    String(b.created_at || '').localeCompare(String(a.created_at || ''));
+
+  const committeeReports = reports
+    .filter((r) => !isPersonalReport(r) && committeeRoles.has(r.shared_by_role))
+    .sort(sortDesc);
+
+  const personalReports = reports
+    .filter((r) => {
+      if (!isPersonalReport(r)) return false;
+      if (!myFlat) return true;
+      const flatToken = myFlat.toLowerCase();
+      return (
+        r.file_name.toLowerCase().includes(`flat_${flatToken}`) ||
+        r.period_label.toLowerCase() === `flat ${flatToken}`
+      );
+    })
+    .sort(sortDesc);
+
+  return {
+    committeeReports,
+    personalReports,
+    ordered: [...committeeReports, ...personalReports],
+  };
+}
+
+/**
  * Shared Society Reports Tab (Accessible to Residents & Committee)
+ * Strictly orders Treasurer/Secretary/Committee reports FIRST, followed by Personal Reports.
+ * Supports one-click resident sharing from any of the three privileged officer roles.
  */
 export function ReportsPage({
+  user,
+  flats,
+  budget,
+  monthlyRate,
   reports,
+  onReload,
   showToast,
 }: {
+  readonly user: AuthUser;
+  readonly flats: Record<string, FlatRecord>;
+  readonly budget: BudgetSummary;
+  readonly monthlyRate: number;
   readonly reports: SharedReportSummary[];
+  readonly onReload: () => Promise<void>;
   readonly showToast: (msg: string, severity?: 'success' | 'error' | 'info' | 'warning') => void;
 }) {
   const [previewTarget, setPreviewTarget] = useState<{
@@ -465,6 +522,39 @@ export function ReportsPage({
     base64Pdf: string;
   } | null>(null);
   const [loadingId, setLoadingId] = useState<number | null>(null);
+  const [sharingId, setSharingId] = useState<number | null>(null);
+  const [quickSharing, setQuickSharing] = useState<'monthly' | 'pending' | null>(null);
+
+  const isPrivileged = user.role !== 'resident';
+  const myFlat = user.flatNumber ? flats[user.flatNumber] : undefined;
+
+  const { committeeReports, personalReports } = useMemo(
+    () => orderReportsForDisplay(reports, user.flatNumber),
+    [reports, user.flatNumber]
+  );
+
+  // Build an automatic on-device personal statement if none is stored yet for user's flat
+  const effectivePersonalReports = useMemo(() => {
+    if (!myFlat) return personalReports;
+    const expectedFile = `flat_${myFlat.name}_statement.pdf`;
+    if (personalReports.some((r) => r.file_name === expectedFile)) {
+      return personalReports;
+    }
+    const built = buildFlatHistoryPdf(myFlat);
+    const localPersonal: SharedReportSummary = {
+      id: -Number(myFlat.name || 101),
+      title: `My Personal Statement - Flat ${myFlat.name}`,
+      report_type: built.reportType,
+      period_label: built.periodLabel,
+      file_name: built.fileName,
+      summary_json: { ...built.summaryJson, audience: 'personal' },
+      shared_by: user.username,
+      shared_by_role: user.role,
+      created_at: new Date().toISOString(),
+      pdf_base64: built.base64,
+    };
+    return [...personalReports, localPersonal];
+  }, [myFlat, personalReports, user.username, user.role]);
 
   const openReport = async (rep: SharedReportSummary, downloadOnly: boolean) => {
     setLoadingId(rep.id);
@@ -490,55 +580,194 @@ export function ReportsPage({
     }
   };
 
+  const handleOneClickShareCard = async (rep: SharedReportSummary) => {
+    setSharingId(rep.id);
+    try {
+      const data = rep.pdf_base64
+        ? { file_name: rep.file_name, pdf_base64: rep.pdf_base64, title: rep.title }
+        : await fetchReportPdfBase64(rep.id);
+
+      await shareReportToSociety({
+        title: data.title,
+        reportType: rep.report_type,
+        periodLabel: rep.period_label,
+        fileName: data.file_name,
+        pdfBase64: data.pdf_base64,
+        summaryJson: { ...(rep.summary_json || {}), audience: 'all' },
+        audience: 'all',
+        actor: user,
+      });
+      await onReload();
+      showToast(`${data.title} shared with all residents.`, 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to share report.', 'error');
+    } finally {
+      setSharingId(null);
+    }
+  };
+
+  const handleQuickOneClickPublish = async (kind: 'monthly' | 'pending') => {
+    setQuickSharing(kind);
+    try {
+      const payload =
+        kind === 'monthly'
+          ? buildMonthlyFifthToFifthPdf(budget.history)
+          : buildPendingMaintenancePdf(flats, new Date().getFullYear(), monthlyRate);
+
+      await shareReportToSociety({
+        title: payload.title,
+        reportType: payload.reportType,
+        periodLabel: payload.periodLabel,
+        fileName: payload.fileName,
+        pdfBase64: payload.base64,
+        summaryJson: payload.summaryJson,
+        audience: 'all',
+        actor: user,
+      });
+      await onReload();
+      showToast(`${payload.title} published to all residents.`, 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Quick share failed.', 'error');
+    } finally {
+      setQuickSharing(null);
+    }
+  };
+
+  const renderReportCard = (rep: SharedReportSummary, isSocietySection: boolean) => {
+    const isResidentShared = rep.summary_json?.audience !== 'committee';
+    return (
+      <article key={`${rep.id}-${rep.file_name}`} className="tactile-card rounded-2xl p-4 space-y-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold text-on-surface">{rep.title}</h3>
+            <p className="text-[11px] text-on-surface-variant">
+              {rep.period_label} •{' '}
+              {isSocietySection
+                ? `By ${rep.shared_by} (${rep.shared_by_role.replace('_', ' ')})`
+                : 'Personal Flat Statement'}
+            </p>
+          </div>
+          <span
+            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold flex-shrink-0 border ${
+              isSocietySection && isResidentShared
+                ? 'bg-success-container text-success-ink border-success/40'
+                : 'bg-surface-variant border-outline-variant text-on-surface'
+            }`}
+          >
+            {isSocietySection
+              ? isResidentShared
+                ? 'Shared'
+                : 'Committee Only'
+              : 'Personal'}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={loadingId === rep.id}
+            onClick={() => void openReport(rep, false)}
+            className="flex-1 min-w-[110px] tactile-cta py-2.5 px-3 rounded-xl text-xs font-bold"
+          >
+            {loadingId === rep.id ? 'Opening...' : 'In-App Preview'}
+          </button>
+          <button
+            type="button"
+            disabled={loadingId === rep.id}
+            onClick={() => void openReport(rep, true)}
+            className="py-2.5 px-3.5 rounded-xl bg-surface-variant border border-outline-variant text-on-surface text-xs font-bold"
+          >
+            Save PDF
+          </button>
+          {isPrivileged && isSocietySection && (
+            <button
+              type="button"
+              disabled={sharingId === rep.id}
+              onClick={() => void handleOneClickShareCard(rep)}
+              className="w-full py-2 px-3 rounded-xl border border-on-surface text-on-surface text-xs font-bold hover:bg-surface-variant transition-colors"
+            >
+              {sharingId === rep.id
+                ? 'Sharing to Residents...'
+                : isResidentShared
+                ? 'Re-Share to All Residents (1-Click)'
+                : 'Share to All Residents (1-Click)'}
+            </button>
+          )}
+        </div>
+      </article>
+    );
+  };
+
   return (
-    <div className="space-y-3 pb-24">
+    <div className="space-y-3.5 pb-24">
       <section className="tactile-card rounded-2xl p-4 space-y-1">
-        <h2 className="text-base font-bold text-on-surface">Society Shared Reports</h2>
+        <h2 className="text-base font-bold text-on-surface">Society & Personal Reports</h2>
         <p className="text-[11px] text-on-surface-variant">
-          Automated 5th-to-5th monthly cycles, Profit & Loss statements, and annual summaries shared in clean black-and-white print PDF format.
+          Committee reports from the Treasurer, Secretary, and Committee Members appear first, followed by your personal flat statement.
         </p>
       </section>
 
-      {reports.length === 0 ? (
-        <div className="tactile-card rounded-2xl p-8 text-center text-xs text-on-surface-variant">
-          No society reports have been shared yet.
-        </div>
-      ) : (
-        <div className="space-y-2.5">
-          {reports.map((rep) => (
-            <article key={rep.id} className="tactile-card rounded-2xl p-4 space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-on-surface">{rep.title}</h3>
-                  <p className="text-[11px] text-on-surface-variant">
-                    {rep.period_label} • Shared by {rep.shared_by} ({rep.shared_by_role.replace('_', ' ')})
-                  </p>
-                </div>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-surface-variant border border-outline-variant text-on-surface">
-                  PDF
-                </span>
-              </div>
+      {isPrivileged && (
+        <section className="tactile-card rounded-2xl p-4 space-y-2.5">
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wide text-on-surface">
+              One-Click Share to Residents
+            </h3>
+            <p className="text-[11px] text-on-surface-variant mt-0.5">
+              Immediately publish an official report to every resident's Reports tab:
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={quickSharing !== null}
+              onClick={() => void handleQuickOneClickPublish('monthly')}
+              className="tactile-cta py-2.5 px-3 rounded-xl text-xs font-bold"
+            >
+              {quickSharing === 'monthly' ? 'Sharing Cycle...' : '1-Click Share 5th-to-5th Report'}
+            </button>
+            <button
+              type="button"
+              disabled={quickSharing !== null}
+              onClick={() => void handleQuickOneClickPublish('pending')}
+              className="py-2.5 px-3 rounded-xl border border-on-surface text-on-surface text-xs font-bold"
+            >
+              {quickSharing === 'pending' ? 'Sharing Dues...' : '1-Click Share Pending Dues'}
+            </button>
+          </div>
+        </section>
+      )}
 
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={loadingId === rep.id}
-                  onClick={() => void openReport(rep, false)}
-                  className="flex-1 tactile-cta py-2.5 px-3 rounded-xl text-xs font-bold"
-                >
-                  {loadingId === rep.id ? 'Opening...' : 'In-App Preview'}
-                </button>
-                <button
-                  type="button"
-                  disabled={loadingId === rep.id}
-                  onClick={() => void openReport(rep, true)}
-                  className="py-2.5 px-4 rounded-xl bg-surface-variant border border-outline-variant text-on-surface text-xs font-bold"
-                >
-                  Save PDF
-                </button>
-              </div>
-            </article>
-          ))}
+      {/* 1. Always First: Treasurer, Secretary & Committee Shared Reports */}
+      {committeeReports.length > 0 && (
+        <section className="space-y-2.5">
+          <h3 className="text-xs font-bold uppercase tracking-wide text-on-surface px-1">
+            Society Reports (Treasurer / Secretary / Committee)
+          </h3>
+          {committeeReports.map((rep) => renderReportCard(rep, true))}
+        </section>
+      )}
+
+      {/* 2. Always Second (or Sole Section if No Committee Reports Exist): Personal Flat Reports */}
+      {effectivePersonalReports.length > 0 && (
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between px-1">
+            <h3 className="text-xs font-bold uppercase tracking-wide text-on-surface">
+              My Personal Reports {myFlat ? `(Flat ${myFlat.name})` : ''}
+            </h3>
+            {committeeReports.length === 0 && (
+              <span className="text-[10px] font-medium text-on-surface-variant">
+                No committee reports shared yet
+              </span>
+            )}
+          </div>
+          {effectivePersonalReports.map((rep) => renderReportCard(rep, false))}
+        </section>
+      )}
+
+      {committeeReports.length === 0 && effectivePersonalReports.length === 0 && (
+        <div className="tactile-card rounded-2xl p-8 text-center text-xs text-on-surface-variant">
+          No society or personal reports are available yet.
         </div>
       )}
 

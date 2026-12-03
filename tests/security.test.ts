@@ -42,13 +42,18 @@ describe('Backend Security & EHEv1-eBook Countermeasures', () => {
     expect(security.timingSafeHexEqual(h1, h3)).toBe(false);
   });
 
-  it('signs and verifies JWT role claims strictly', () => {
+  it('signs and verifies quantum-proof HS512 JWTs and rejects downgraded HS256 tokens', () => {
     const token = security.signSessionJwt({
       username: 'treasurer_user',
       role: 'treasurer',
       flatNumber: '201',
       fullName: 'Society Treasurer',
     });
+
+    const jwtLib = require('jsonwebtoken');
+    const decodedHeader = jwtLib.decode(token, { complete: true }).header;
+    expect(decodedHeader.alg).toBe('HS512');
+    expect(security.getJwtSecret().length).toBeGreaterThanOrEqual(64);
 
     const req: Record<string, unknown> = {
       headers: { authorization: `Bearer ${token}` },
@@ -66,5 +71,27 @@ describe('Backend Security & EHEv1-eBook Countermeasures', () => {
     expect((req.user as { role: string }).role).toBe('treasurer');
     expect(security.isPrivilegedRole('treasurer')).toBe(true);
     expect(security.isPrivilegedRole('resident')).toBe(false);
+
+    // Ensure HS256 downgrade forgery attempt is rejected strictly
+    const downgraded = jwtLib.sign(
+      { username: 'treasurer_user', role: 'treasurer' },
+      security.getJwtSecret(),
+      { algorithm: 'HS256', issuer: 'shreeji-complex-finance' }
+    );
+    let downgradeCalled = false;
+    let statusCode = 0;
+    const req2: Record<string, unknown> = { headers: { authorization: `Bearer ${downgraded}` }, cookies: {} };
+    const res2 = {
+      status: (c: number) => {
+        statusCode = c;
+        return res2;
+      },
+      json: () => res2,
+    };
+    security.authenticateToken(req2, res2, () => {
+      downgradeCalled = true;
+    });
+    expect(downgradeCalled).toBe(false);
+    expect(statusCode).toBe(401);
   });
 });

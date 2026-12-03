@@ -70,14 +70,16 @@ function getSmtpTransporter(smtpPass, smtpUser) {
  * @throws {Error} When credentials are missing or remote mail relay rejects delivery.
  */
 async function sendTransactionalEmail(toEmail, subject, htmlContent) {
-  const credential = process.env.EMAIL_PASS ? process.env.EMAIL_PASS.trim() : "";
+  const apiKey = process.env.BREVO_API_KEY ? process.env.BREVO_API_KEY.trim() : "";
+  const emailPass = process.env.EMAIL_PASS ? process.env.EMAIL_PASS.trim() : "";
+  const credential = apiKey || emailPass;
   const { email: senderEmail, name: senderName } = resolveSenderConfig();
 
   if (!credential) {
-    throw new Error("Missing EMAIL_PASS credential in server environment.");
+    throw new Error("Missing BREVO_API_KEY or EMAIL_PASS credential in server environment.");
   }
 
-  if (credential.startsWith("xsmtpsib-")) {
+  if (credential.startsWith("xsmtpsib-") && !apiKey) {
     const smtpUser = (process.env.SMTP_USER || senderEmail).trim();
     const transporter = getSmtpTransporter(credential, smtpUser);
     await transporter.sendMail({
@@ -94,7 +96,7 @@ async function sendTransactionalEmail(toEmail, subject, htmlContent) {
     method: "POST",
     headers: {
       accept: "application/json",
-      "api-key": credential,
+      "api-key": apiKey || credential,
       "content-type": "application/json",
     },
     body: JSON.stringify({

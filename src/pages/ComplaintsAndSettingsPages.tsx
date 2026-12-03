@@ -438,7 +438,7 @@ export function SettingsPage({
             </p>
           </div>
           <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-surface-variant border border-outline-variant text-on-surface">
-            v1.0.2
+            v1.0.3
           </span>
         </div>
 

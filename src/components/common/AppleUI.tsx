@@ -83,34 +83,41 @@ export function applyFontCustomization(prefs: FontCustomization, darkMode: boole
 }
 
 let activeScrollLockCount = 0;
+let lockedScrollY = 0;
 
 /**
- * Locks background page scroll (DOM + Lenis) cleanly via ref-counting whenever any
- * modal, custom dropdown sheet, or PDF overlay is open so background scroll never bleeds.
+ * Locks background page scroll cleanly via position-fixed scroll preservation (plus Lenis pause
+ * on desktop) whenever any modal, custom dropdown sheet, or PDF overlay is open, without blocking
+ * touch scrolling inside modal child regions on Android WebView.
  */
 export function useBodyScrollLock(isLocked: boolean): void {
   useEffect(() => {
     if (!isLocked || typeof document === 'undefined') return;
 
     activeScrollLockCount += 1;
-    const html = document.documentElement;
     const body = document.body;
-    const scrollY = window.scrollY;
 
     if (activeScrollLockCount === 1) {
+      lockedScrollY = window.scrollY || window.pageYOffset || 0;
       window.__solvanceLenis?.stop();
-      html.style.overflow = 'hidden';
       body.style.overflow = 'hidden';
-      body.style.touchAction = 'none';
-      body.dataset.lockScrollY = String(scrollY);
+      body.style.position = 'fixed';
+      body.style.top = `-${lockedScrollY}px`;
+      body.style.left = '0';
+      body.style.right = '0';
+      body.style.width = '100%';
     }
 
     return () => {
       activeScrollLockCount = Math.max(0, activeScrollLockCount - 1);
       if (activeScrollLockCount === 0) {
-        html.style.overflow = '';
         body.style.overflow = '';
-        body.style.touchAction = '';
+        body.style.position = '';
+        body.style.top = '';
+        body.style.left = '';
+        body.style.right = '';
+        body.style.width = '';
+        window.scrollTo(0, lockedScrollY);
         window.__solvanceLenis?.start();
       }
     };

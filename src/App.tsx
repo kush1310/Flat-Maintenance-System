@@ -42,7 +42,7 @@ import {
   recordLegalConsent,
 } from '@/services/api';
 import { PRIVACY_POLICY, TERMS_OF_SERVICE } from '@/data/legalContent';
-import { closeAppFromMemoryNative, setScreenSecureFlag } from '@/services/nativeBridge';
+import { closeAppFromMemoryNative, isNativeAndroid, setScreenSecureFlag } from '@/services/nativeBridge';
 import {
   BackdropBlurBiometricLock,
   LegalConsentOnboardingModal,
@@ -100,11 +100,16 @@ export default function App() {
   useBodyScrollLock(notifOpen);
 
   /**
-   * Snappy instant-feeling scroll physics via Lenis (fast blink-of-an-eye response),
-   * pausing automatically whenever useBodyScrollLock engages on a modal or drawer.
+   * Native 120Hz Chromium compositor touch scrolling runs natively on Android/touch screens;
+   * Lenis wheel smoothing runs strictly on desktop mouse/trackpad environments so Android
+   * touch panning from any screen position works instantaneously without touch listeners.
    */
   useEffect(() => {
     if (typeof window === 'undefined' || typeof requestAnimationFrame === 'undefined') return;
+    if (isNativeAndroid()) return;
+    const hasFinePointer = window.matchMedia?.('(pointer: fine)').matches ?? false;
+    if (!hasFinePointer) return;
+
     let rafId = 0;
     let lenisInstance: Lenis | null = null;
     try {
@@ -112,7 +117,7 @@ export default function App() {
         duration: 0.24,
         lerp: 0.42,
         smoothWheel: true,
-        touchMultiplier: 1.8,
+        syncTouch: false,
       });
       window.__solvanceLenis = lenisInstance;
 
@@ -372,7 +377,17 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'reports' && <ReportsPage reports={reports} showToast={showToast} />}
+        {activeTab === 'reports' && (
+          <ReportsPage
+            user={user}
+            flats={flats}
+            budget={budget}
+            monthlyRate={upiConfig.monthlyAmount}
+            reports={reports}
+            onReload={() => loadWorkspaceData(user)}
+            showToast={showToast}
+          />
+        )}
 
         {activeTab === 'complaints' && (
           <ComplaintsPage

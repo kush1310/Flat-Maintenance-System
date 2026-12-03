@@ -1063,17 +1063,28 @@ app.post("/api/budget", authenticateToken, requireRole("secretary", "treasurer",
 
 app.get("/api/reports", authenticateToken, async (req, res) => {
   const privileged = isPrivilegedRole(req.user.role);
-  const result = privileged
-    ? await query(
-        `SELECT id, title, report_type, period_label, file_name, summary_json, shared_by, shared_by_role, created_at
-         FROM shared_reports ORDER BY created_at DESC LIMIT 120`
-      )
-    : await query(
-        `SELECT id, title, report_type, period_label, file_name, summary_json, shared_by, shared_by_role, created_at
-         FROM shared_reports
-         WHERE COALESCE(summary_json->>'audience', 'all') = 'all'
-         ORDER BY created_at DESC LIMIT 100`
-      );
+  const orderSql = `ORDER BY CASE
+    WHEN report_type != 'flat_history' AND shared_by_role IN ('treasurer', 'secretary', 'committee_member') THEN 0
+    ELSE 1
+  END ASC, created_at DESC`;
+
+  if (privileged) {
+    const result = await query(
+      `SELECT id, title, report_type, period_label, file_name, summary_json, shared_by, shared_by_role, created_at
+       FROM shared_reports ${orderSql} LIMIT 120`
+    );
+    return res.json({ reports: result.rows });
+  }
+
+  const flatPattern = req.user.flatNumber ? `flat_${req.user.flatNumber}%` : "__none__";
+  const result = await query(
+    `SELECT id, title, report_type, period_label, file_name, summary_json, shared_by, shared_by_role, created_at
+     FROM shared_reports
+     WHERE COALESCE(summary_json->>'audience', 'all') = 'all'
+        OR (report_type = 'flat_history' AND file_name LIKE $1)
+     ${orderSql} LIMIT 100`,
+    [flatPattern]
+  );
   return res.json({ reports: result.rows });
 });
 
