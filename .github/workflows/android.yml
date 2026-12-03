@@ -1,4 +1,4 @@
-name: Build & Release Shreeji Finance Android APK
+name: Build & Release Solvance Android APK
 
 on:
   push:
@@ -57,7 +57,7 @@ jobs:
               -keyalg RSA -keysize 2048 -validity 10000 \
               -storepass "${{ secrets.KEYSTORE_PASSWORD || 'ShreejiVault2026' }}" \
               -keypass "${{ secrets.KEY_PASSWORD || 'ShreejiVault2026' }}" \
-              -dname "CN=Shreeji Complex Finance, O=Shreeji Complex CHS, L=Ahmedabad, ST=Gujarat, C=IN"
+              -dname "CN=Solvance, O=Shreeji Complex CHS, L=Ahmedabad, ST=Gujarat, C=IN"
           fi
 
       - name: Build Signed Release APK
@@ -82,14 +82,14 @@ jobs:
           fi
           echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
           mkdir -p release-apks
-          cp android/app/build/outputs/apk/release/app-release.apk "release-apks/ShreejiFinance-${TAG_NAME}.apk"
-          xxd -l 4 "release-apks/ShreejiFinance-${TAG_NAME}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "release-apks/Solvance-${TAG_NAME}.apk"
+          xxd -l 4 "release-apks/Solvance-${TAG_NAME}.apk"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ShreejiFinance-${{ steps.pkg.outputs.tag_name }}
-          path: release-apks/ShreejiFinance-${{ steps.pkg.outputs.tag_name }}.apk
+          name: Solvance-${{ steps.pkg.outputs.tag_name }}
+          path: release-apks/Solvance-${{ steps.pkg.outputs.tag_name }}.apk
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -97,12 +97,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          name: "Shreeji Complex Finance ${{ steps.pkg.outputs.tag_name }}"
+          name: "Solvance ${{ steps.pkg.outputs.tag_name }}"
           tag_name: ${{ steps.pkg.outputs.tag_name }}
           body: |
-            ## Shreeji Complex Finance ${{ steps.pkg.outputs.tag_name }}
+            ## Solvance ${{ steps.pkg.outputs.tag_name }}
 
-            Android-only Society Maintenance, UPI Payment, Shared Reports & Complaints Portal backed by Neon PostgreSQL & Brevo SMTP.
+            Android-only Society Maintenance, UPI Payment, Shared Reports & Complaints Portal for Shreeji Complex backed by Neon PostgreSQL & Brevo SMTP.
 
             ### Security & Feature Highlights
             - Role-Based Access Control (`Secretary`, `Treasurer`, `Committee Member`, `Resident`).
@@ -111,5 +111,5 @@ jobs:
             - Shared Expense, P/L, Pending Maintenance & Annual Statement PDFs with offline native `PdfRenderer` in-app preview.
             - Hardened per EHEv1-eBook / OWASP MASVS: Keystore AES-256-GCM token vault, `allowBackup=false`, `FLAG_SECURE`, HTTPS-only network config, ProGuard/R8 stripping, parameterized SQL, and Zod validation.
           files: |
-            release-apks/ShreejiFinance-${{ steps.pkg.outputs.tag_name }}.apk
+            release-apks/Solvance-${{ steps.pkg.outputs.tag_name }}.apk
           generate_release_notes: false

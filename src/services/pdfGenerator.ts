@@ -48,7 +48,7 @@ function addHeader(doc: jsPDF, title: string, subtitle: string): number {
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
-  doc.text('SHREEJI COMPLEX FINANCE', 14, 15);
+  doc.text('SOLVANCE | SHREEJI COMPLEX', 14, 15);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
   doc.text(title, 14, 24);

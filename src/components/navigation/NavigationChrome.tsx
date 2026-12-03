@@ -40,10 +40,10 @@ export function TopAppBar({
           <ShreejiLogo size={34} />
           <div className="min-w-0">
             <h1 className="text-sm sm:text-base font-extrabold text-on-surface truncate leading-tight">
-              Shreeji Complex
+              Solvance
             </h1>
             <p className="text-2xs font-semibold text-primary truncate">
-              {roleLabel}
+              Shreeji Complex • {roleLabel}
               {user.flatNumber ? ` • Flat ${user.flatNumber}` : ''}
             </p>
           </div>

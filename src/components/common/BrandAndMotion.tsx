@@ -68,7 +68,7 @@ export function ShreejiLogo({ size = 34 }: { readonly size?: number }) {
 }
 
 export function AppBrand({
-  subtitle = 'Society Finance & Resident Portal',
+  subtitle = 'Shreeji Complex • Society Finance & Resident Portal',
   size = 'md',
 }: {
   readonly subtitle?: string;
@@ -83,7 +83,7 @@ export function AppBrand({
             size === 'lg' ? 'text-2xl' : 'text-lg'
           }`}
         >
-          Shreeji Complex
+          Solvance
         </span>
       </div>
       {subtitle && (
@@ -372,7 +372,7 @@ export function LegalConsentOnboardingModal({
               className="mt-0.5 rounded text-primary focus:ring-primary"
             />
             <span className="text-xs font-medium text-on-surface">
-              I agree to the Privacy Policy and Terms & Conditions of Shreeji Complex Finance.
+              I agree to the Privacy Policy and Terms & Conditions of Solvance.
             </span>
           </label>
         </div>

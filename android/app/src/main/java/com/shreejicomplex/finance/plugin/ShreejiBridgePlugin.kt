@@ -81,7 +81,7 @@ class ShreejiBridgePlugin : Plugin() {
         private const val KEYSTORE_ALIAS = "ShreejiTokenAesKey_v1"
         private const val PREFS_VAULT = "shreeji_secure_vault"
         private const val PREFS_SETTINGS = "shreeji_prefs"
-        private const val CHANNEL_ALERTS = "shreeji_finance_alerts"
+        private const val CHANNEL_ALERTS = "solvance_finance_alerts"
         private const val MAX_PDF_BYTES = 8 * 1024 * 1024
     }
 
@@ -494,7 +494,7 @@ class ShreejiBridgePlugin : Plugin() {
     @PluginMethod
     fun saveAndSharePdf(call: PluginCall) {
         val base64Input = call.getString("base64Pdf")?.trim()
-        val rawName = call.getString("fileName", "ShreejiReport.pdf") ?: "ShreejiReport.pdf"
+        val rawName = call.getString("fileName", "SolvanceReport.pdf") ?: "SolvanceReport.pdf"
         val shareAfterSave = call.getBoolean("share", false) ?: false
 
         if (base64Input.isNullOrEmpty()) {
@@ -520,13 +520,13 @@ class ShreejiBridgePlugin : Plugin() {
                     val values = android.content.ContentValues().apply {
                         put(MediaStore.Downloads.DISPLAY_NAME, finalName)
                         put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
-                        put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/ShreejiComplex")
+                        put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Solvance")
                     }
                     val resolver = context.contentResolver
                     val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                     if (uri != null) {
                         resolver.openOutputStream(uri)?.use { it.write(pdfBytes) }
-                        savedLabel = "Downloads/ShreejiComplex/$finalName"
+                        savedLabel = "Downloads/Solvance/$finalName"
                     }
                 }
 
@@ -567,7 +567,7 @@ class ShreejiBridgePlugin : Plugin() {
                 ?: return
             val channel = NotificationChannel(
                 CHANNEL_ALERTS,
-                "Shreeji Finance Alerts",
+                "Solvance Alerts",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "Maintenance confirmations, society circulars, complaints, and shared reports."

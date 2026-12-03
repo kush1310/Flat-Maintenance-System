@@ -1,7 +1,7 @@
 {
-  "name": "shreeji-complex-finance",
+  "name": "solvance",
   "version": "1.0.0",
-  "description": "Shreeji Complex Finance — Android-ready society maintenance, UPI payments, shared reports, complaints, and Neon PostgreSQL API",
+  "description": "Solvance — Android app and Neon PostgreSQL backend for Shreeji Complex Finance",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

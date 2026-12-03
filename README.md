@@ -1,6 +1,6 @@
-# Shreeji Complex Finance — Android App & Neon PostgreSQL Backend
+# Solvance — Shreeji Complex Finance (Android App & Neon PostgreSQL Backend)
 
-Android-only mobile application (Capacitor 6 + React 18 + TypeScript + Tailwind CSS + Motion + Native Kotlin Plugins) paired with a hardened Express + Neon Serverless PostgreSQL API and Brevo transactional email service.
+**Solvance** is an Android-only mobile application (Capacitor 6 + React 18 + TypeScript + Tailwind CSS + Motion + Native Kotlin Plugins) paired with a hardened Express + Neon Serverless PostgreSQL API and Brevo transactional email service for Shreeji Complex.
 
 ## Architecture Overview
 
@@ -13,7 +13,7 @@ Android-only mobile application (Capacitor 6 + React 18 + TypeScript + Tailwind 
   - **Shared Reports & Offline In-App PDF Preview**: Committee exports Pending Maintenance, Flat Statements, Expense Ledger, Profit & Loss, and Annual Financial Statement PDFs and shares them to the Society Reports tab, where residents preview pages natively via Android `PdfRenderer` or download locally.
   - **Complaints & Notices**: Residents lodge categorized issues with priority tracking; committee updates statuses and publishes notices with Android notifications.
 - **Backend API (`server.js`, `backend/`)**:
-  - Neon Serverless PostgreSQL (`PgBouncer` SSL pool) with idempotent schema & migrations in [backend/db.sql](backend/db.sql).
+  - Neon Serverless PostgreSQL (`PgBouncer` SSL pool) with idempotent schema & migrations in [backend/db.sql](file:///d:/A_Coding/FlatMaintenance_v1.3(LatestVersion)/backend/db.sql).
   - Parameterized SQL queries, Zod input validation, HMAC-SHA256 OTP hashing, account lockout, Helmet CSP, and Brevo SMTP/API transactional emails (`backend/emailService.js`).
 
 ## Security Controls (Aligned with EHEv1-eBook / OWASP MASVS)
@@ -24,7 +24,7 @@ Android-only mobile application (Capacitor 6 + React 18 + TypeScript + Tailwind 
 
 ## Quick Setup (Backend + Neon PostgreSQL)
 
-1. Copy `.env.example` to `.env` and set your Neon `DATABASE_URL`, `JWT_SECRET` (32+ chars), `EMAIL_USER`, and `EMAIL_PASS` (Brevo SMTP `xsmtpsib-...` or API key `xkeysib-...`).
+1. Copy `.env.example` to `.env` and set your Neon `DATABASE_URL`, `JWT_SECRET` (32+ chars), `EMAIL_USER`, `SMTP_USER` (Brevo SMTP login ID), and `EMAIL_PASS` (Brevo SMTP `xsmtpsib-...` or API key `xkeysib-...`).
 2. Install dependencies and verify tests:
    ```bash
    npm install
@@ -40,4 +40,4 @@ npm run cap:sync
 cd android
 ./gradlew assembleRelease --no-daemon
 ```
-Push `main` / branch and tag `v1.0.0` to trigger `.github/workflows/android.yml` and publish `ShreejiFinance-v1.0.0.apk` under GitHub Releases.
+Pushing branch and tag `v1.0.0` triggers `.github/workflows/android.yml` and publishes `Solvance-v1.0.0.apk` under GitHub Releases.

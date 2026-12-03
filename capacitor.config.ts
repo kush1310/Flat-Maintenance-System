@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.shreejicomplex.finance',
-  appName: 'Shreeji Finance',
+  appName: 'Solvance',
   webDir: 'dist',
   server: {
     androidScheme: 'https',

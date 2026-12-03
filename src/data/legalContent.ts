@@ -1,6 +1,6 @@
 /**
  * Layman-accessible Legal Policies, Permissions Disclosures, and Help Guides
- * for Shreeji Complex Finance Mobile Application.
+ * for Solvance (Shreeji Complex Finance Mobile Application).
  */
 
 export interface LegalDocument {
@@ -19,7 +19,7 @@ export const PRIVACY_POLICY: LegalDocument = {
   version: '1.0.0',
   lastUpdated: 'December 2026',
   summary:
-    'Shreeji Complex Finance collects only the flat, billing, payment reference, and complaint details needed to run society maintenance transparently. Passwords are never stored in readable form and UPI payments occur solely inside your chosen bank or UPI app.',
+    'Solvance collects only the flat, billing, payment reference, and complaint details needed to run Shreeji Complex maintenance transparently. Passwords are never stored in readable form and UPI payments occur solely inside your chosen bank or UPI app.',
   sections: [
     {
       heading: '1. Information Collected & Purpose',
@@ -29,7 +29,7 @@ export const PRIVACY_POLICY: LegalDocument = {
     {
       heading: '2. Zero Banking Credential Storage (UPI Intent Model)',
       content:
-        'Shreeji Complex Finance never requests, reads, or stores your UPI PIN, bank account credentials, debit/credit card numbers, or OTPs from banking apps. Clicking "Pay Now" simply hands off the society UPI address and locked monthly amount to the UPI app installed on your phone (such as Google Pay, PhonePe, HDFC PayZapp, ICICI iMobile, or Navi).',
+        'Solvance never requests, reads, or stores your UPI PIN, bank account credentials, debit/credit card numbers, or OTPs from banking apps. Clicking "Pay Now" simply hands off the society UPI address and locked monthly amount to the UPI app installed on your phone (such as Google Pay, PhonePe, HDFC PayZapp, ICICI iMobile, or Navi).',
     },
     {
       heading: '3. Device Permissions & Android Notifications',
@@ -59,7 +59,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
   version: '1.0.0',
   lastUpdated: 'December 2026',
   summary:
-    'By accessing Shreeji Complex Finance, residents and committee officers agree to use accurate flat details, authentic payment references, and respectful society communication.',
+    'By accessing Solvance (Shreeji Complex Finance), residents and committee officers agree to use accurate flat details, authentic payment references, and respectful society communication.',
   sections: [
     {
       heading: '1. Authorised Society Membership',
@@ -104,6 +104,6 @@ export const LAYMAN_FAQ_ITEMS: ReadonlyArray<{ readonly q: string; readonly a: s
   },
   {
     q: 'Why did I not receive a notification on my Redmi / Vivo / Oppo / Realme phone?',
-    a: 'Some Android brands pause background apps automatically to save battery. Open Settings → Android Notification & Battery Helper → tap "Open OEM Autostart / Battery Settings" and allow Shreeji Finance.',
+    a: 'Some Android brands pause background apps automatically to save battery. Open Settings → Android Notification & Battery Helper → tap "Open OEM Autostart / Battery Settings" and allow Solvance.',
   },
 ];

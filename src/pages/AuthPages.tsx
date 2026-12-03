@@ -178,7 +178,7 @@ function LoginView({
         className="w-full max-w-md mx-auto space-y-5"
       >
         <div className="glass-surface rounded-3xl p-6 space-y-5">
-          <AppBrand size="lg" subtitle="Sign in to Shreeji Complex Finance" />
+          <AppBrand size="lg" subtitle="Sign in to Solvance • Shreeji Complex" />
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
